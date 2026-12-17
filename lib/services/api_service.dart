@@ -1,15 +1,18 @@
 import 'package:dio/dio.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/config/app_config.dart';
+import '../utils/helpers.dart';
 
-final dioProvider = Provider<Dio>((ref) {
-  return Dio(
+class ApiService {
+  final Dio _dio = Dio(
     BaseOptions(
-      baseUrl: AppConfig.apiBaseUrl,
+      baseUrl: getApiBaseUrl(),
       connectTimeout: const Duration(seconds: 15),
       receiveTimeout: const Duration(seconds: 20),
       headers: const {'Accept': 'application/json'},
     ),
   );
-});
+
+  Future<Response<dynamic>> get(String path) async {
+    return _dio.get(path);
+  }
+}

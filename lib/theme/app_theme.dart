@@ -29,7 +29,7 @@ abstract final class AppTheme {
     required Color surface,
     required Color text,
   }) {
-    final scheme = ColorScheme.fromSeed(
+    final colors = ColorScheme.fromSeed(
       seedColor: primary,
       brightness: brightness,
       primary: primary,
@@ -37,9 +37,10 @@ abstract final class AppTheme {
       surface: surface,
       error: AppColors.error,
     );
+
     return ThemeData(
       useMaterial3: true,
-      colorScheme: scheme,
+      colorScheme: colors,
       scaffoldBackgroundColor: background,
       textTheme: Typography.material2021().black.apply(
         bodyColor: text,
@@ -57,15 +58,7 @@ abstract final class AppTheme {
         fillColor: surface,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: scheme.outlineVariant),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: scheme.outlineVariant),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: primary, width: 1.5),
+          borderSide: BorderSide(color: colors.outlineVariant),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(

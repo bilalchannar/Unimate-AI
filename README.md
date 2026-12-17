@@ -9,7 +9,7 @@ This repository is the design-first Flutter foundation. Product screens will be 
 - Flutter 3.44 or newer (this project was initialized with Flutter 3.47.7)
 - Dart 3.12 or newer (detected: 3.13.5)
 - Android SDK for Android builds
-- Xcode for iOS builds (iOS builds require macOS)
+- iOS is not currently configured; iOS builds require macOS and Xcode.
 
 ## Run
 
@@ -30,25 +30,34 @@ flutter build appbundle --release --dart-define=APP_ENV=production --dart-define
 
 Production signing credentials should be configured outside source control.
 
-## Architecture
+## MVC structure
 
 ```text
 lib/
-  app/          app entry composition, router, theme, and environment config
-  core/         shared networking and infrastructure services
-  features/     feature-first modules; expand each into data/domain/presentation as needed
-  shared/       cross-feature models, widgets, and services
+  app.dart
+  controllers/  auth and screen logic
+  models/       student profile data
+  routes/       GoRouter configuration
+  services/     Firebase, API, notifications, and local preferences
+  theme/        colors, text styles, and light/dark themes
+  utils/        shared app constants and helpers
+  views/        splash, login, signup, and dashboard placeholder
+  widgets/      reusable input, button, and layout widgets
 ```
 
-`main.dart` only starts the app and installs Riverpod. GoRouter is centralized in `app/router`; HTTP defaults live in `core/network`; design tokens and light/dark Material 3 themes live in `app/theme`.
+`main.dart` initializes Firebase before opening the app. Views use `AuthController` for authentication actions and `FirebaseService` for Firebase calls. Routes are centralized in `routes/app_routes.dart`.
 
 ## Dependencies
 
-Riverpod, GoRouter, Dio, SharedPreferences, Flutter Secure Storage, Flutter SVG, Intl, Firebase Core/Auth/Firestore/Messaging, Flutter Local Notifications, Connectivity Plus, Image Picker, File Picker, and Path Provider. Versions are resolved in `pubspec.lock` for the installed Flutter/Dart SDK.
+GoRouter, Dio, SharedPreferences, Flutter Secure Storage, Flutter SVG, Intl, Firebase Core/Auth/Firestore/Messaging, Google Sign-In, Flutter Local Notifications, Connectivity Plus, Image Picker, File Picker, and Path Provider. Versions are resolved in `pubspec.lock` for the installed Flutter/Dart SDK.
 
 ## Firebase setup
 
 Android is currently the configured target. The Android Firebase app file belongs at `android/app/google-services.json`; it is ignored by Git because it contains project configuration. The Gradle Google Services plugin is enabled and `main.dart` initializes Firebase from native Android configuration. This project file currently matches project `unimate-ai-afa8f` and application ID `com.unimateai.app`.
+
+Before using authentication, enable **Email/Password** and **Google** providers in Firebase Authentication. From the project root run `cd android; .\gradlew signingReport` and add the debug SHA-1 and SHA-256 fingerprints in Firebase project settings. Then download the refreshed `google-services.json` into `android/app/`. Google Sign-In also needs the Web OAuth client ID provided by Firebase; pass it at run/build time as `--dart-define=GOOGLE_SERVER_CLIENT_ID=...`. The current config has no Google OAuth clients yet, so Google sign-in needs this Console setup before it can be tested.
+
+Firestore profile writes use `students/{uid}` and only create a profile when one does not exist. Review `firestore.rules` and publish those rules in the Firebase Console before enabling profile writes in a live app. The rules file is prepared locally and has not been deployed.
 
 To regenerate or validate configuration through FlutterFire CLI, install the Firebase CLI and FlutterFire CLI, sign in with the account that owns the project, then run:
 
@@ -62,11 +71,11 @@ Keep service-account keys and private credentials out of this repository. iOS is
 
 ## Notifications
 
-`NotificationService` provides plugin initialization, permission request, and cancellation entry points. Android notification permission/channel behavior, timezone-aware scheduling, FCM delivery, foreground presentation, background handling, and tap-to-route behavior need target-device implementation and verification after Firebase project setup. Scheduled notifications and FCM are not claimed as operational yet.
+`NotificationService` provides plugin initialization, permission request, and cancellation entry points. Android notification permission/channel behavior, timezone-aware scheduling, FCM delivery, foreground presentation, background handling, and tap-to-route behavior need target-device implementation and verification after Firebase project setup.
 
 ## Environment configuration
 
-`AppConfig` reads compile-time `--dart-define` values. `.env.example` documents the variable names; it is not loaded as a runtime dotenv file. Never put keys or secrets in these values.
+API URLs and the Google web client ID are passed as compile-time `--dart-define` values. `.env.example` documents variable names; it is not loaded as a runtime dotenv file. Do not put private keys or service account credentials in the project.
 
 ## Checks
 
