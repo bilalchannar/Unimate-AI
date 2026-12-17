@@ -48,15 +48,17 @@ Riverpod, GoRouter, Dio, SharedPreferences, Flutter Secure Storage, Flutter SVG,
 
 ## Firebase setup
 
-Firebase credentials and generated platform configuration are intentionally absent. Install the Firebase CLI and FlutterFire CLI, sign in with the account that owns the intended Firebase project, then run:
+Android is currently the configured target. The Android Firebase app file belongs at `android/app/google-services.json`; it is ignored by Git because it contains project configuration. The Gradle Google Services plugin is enabled and `main.dart` initializes Firebase from native Android configuration. This project file currently matches project `unimate-ai-afa8f` and application ID `com.unimateai.app`.
+
+To regenerate or validate configuration through FlutterFire CLI, install the Firebase CLI and FlutterFire CLI, sign in with the account that owns the project, then run:
 
 ```powershell
 firebase login
 dart pub global activate flutterfire_cli
-flutterfire configure --project=YOUR_FIREBASE_PROJECT_ID --platforms=android,ios
+flutterfire configure --project=unimate-ai-afa8f --platforms=android
 ```
 
-Review the selected Firebase products and register `com.unimateai.app` for Android and the chosen bundle ID for iOS. Keep service-account keys and private credentials out of this repository. Only initialize Firebase in `main.dart` after FlutterFire has generated valid `firebase_options.dart` for the selected project.
+Keep service-account keys and private credentials out of this repository. iOS is not currently configured.
 
 ## Notifications
 
