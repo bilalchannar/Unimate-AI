@@ -13,9 +13,4 @@ abstract final class AppConstants {
     'APP_ENV',
     defaultValue: 'development',
   );
-
-  static const googleServerClientId = String.fromEnvironment(
-    'GOOGLE_SERVER_CLIENT_ID',
-    defaultValue: '',
-  );
 }

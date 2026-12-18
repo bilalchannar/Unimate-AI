@@ -9,8 +9,12 @@ class AuthController {
     : _firebaseService = firebaseService ?? FirebaseService();
 
   final FirebaseService _firebaseService;
+  StudentModel? _studentProfile;
+  String? _profileError;
 
   User? get currentUser => _firebaseService.currentUser;
+  StudentModel? get studentProfile => _studentProfile;
+  String? get profileError => _profileError;
 
   Stream<User?> get authenticationChanges =>
       _firebaseService.authenticationChanges;
@@ -26,7 +30,11 @@ class AuthController {
     if (password.isEmpty) return 'Enter your password.';
 
     try {
-      await _firebaseService.signIn(email, password);
+      final result = await _firebaseService.signIn(email, password);
+      final user = result.user;
+      if (user != null) {
+        await _loadStudentProfile(user.uid);
+      }
       return null;
     } on FirebaseAuthException catch (error) {
       return _getAuthError(error.code);
@@ -71,6 +79,14 @@ class AuthController {
           currentSemester: currentSemester,
         ),
       );
+      _studentProfile = StudentModel(
+        uid: user.uid,
+        fullName: fullName.trim(),
+        email: email.trim(),
+        university: university.trim(),
+        degreeProgram: degreeProgram,
+        currentSemester: currentSemester,
+      );
       return null;
     } on FirebaseAuthException catch (error) {
       return _getAuthError(error.code);
@@ -81,7 +97,11 @@ class AuthController {
 
   Future<String?> signInWithGoogle() async {
     try {
-      await _firebaseService.signInWithGoogle();
+      final result = await _firebaseService.signInWithGoogle();
+      final user = result?.user;
+      if (user != null) {
+        await _loadStudentProfile(user.uid);
+      }
       return null;
     } on FirebaseAuthException catch (error) {
       return _getAuthError(error.code);
@@ -106,6 +126,16 @@ class AuthController {
   }
 
   Future<void> signOut() => _firebaseService.signOut();
+
+  Future<void> _loadStudentProfile(String uid) async {
+    _profileError = null;
+    try {
+      _studentProfile = await _firebaseService.getStudentProfile(uid);
+    } catch (_) {
+      _studentProfile = null;
+      _profileError = 'Your account is signed in, but the student profile could not be loaded.';
+    }
+  }
 
   String _getAuthError(String code) {
     if (code == 'invalid-email') return 'That email address is not valid.';

@@ -90,11 +90,11 @@ class _SignupScreenState extends State<SignupScreen> {
     );
     if (!mounted) return;
     setState(() => _loading = false);
-    if (error != null) {
+    if (error != null && _authController.currentUser == null) {
       _showMessage(error);
     } else {
-      _showMessage('Your account is ready. Welcome to UniMate AI!');
       context.go(AppRoutes.dashboard);
+      _showMessage(error ?? 'Your account is ready. Welcome to UniMate AI!');
     }
   }
 
@@ -103,10 +103,15 @@ class _SignupScreenState extends State<SignupScreen> {
     final error = await _authController.signInWithGoogle();
     if (!mounted) return;
     setState(() => _loading = false);
-    if (error != null) {
+    if (error != null && _authController.currentUser == null) {
       _showMessage(error);
     } else if (_authController.currentUser != null) {
       context.go(AppRoutes.dashboard);
+      if (error != null) {
+        _showMessage(error);
+      } else if (_authController.profileError != null) {
+        _showMessage(_authController.profileError!);
+      }
     }
   }
 

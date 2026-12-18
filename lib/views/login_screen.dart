@@ -42,10 +42,16 @@ class _LoginScreenState extends State<LoginScreen> {
     );
     if (!mounted) return;
     setState(() => _loading = false);
-    if (error != null) {
+    if (error != null && _authController.currentUser == null) {
       _showMessage(error);
     } else {
       context.go(AppRoutes.dashboard);
+      final profileError = _authController.profileError;
+      if (error != null) {
+        _showMessage(error);
+      } else if (profileError != null) {
+        _showMessage(profileError);
+      }
     }
   }
 
@@ -54,10 +60,15 @@ class _LoginScreenState extends State<LoginScreen> {
     final error = await _authController.signInWithGoogle();
     if (!mounted) return;
     setState(() => _loading = false);
-    if (error != null) {
+    if (error != null && _authController.currentUser == null) {
       _showMessage(error);
     } else if (_authController.currentUser != null) {
       context.go(AppRoutes.dashboard);
+      if (error != null) {
+        _showMessage(error);
+      } else if (_authController.profileError != null) {
+        _showMessage(_authController.profileError!);
+      }
     }
   }
 

@@ -1,10 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../config/firebase_config.dart';
 import '../models/student_model.dart';
-import '../utils/app_constants.dart';
 
 class FirebaseService {
   FirebaseAuth get _auth => FirebaseAuth.instance;
@@ -19,12 +20,14 @@ class FirebaseService {
   }
 
   Future<void> initialize() async {
-    await Firebase.initializeApp();
-    await GoogleSignIn.instance.initialize(
-      serverClientId: AppConstants.googleServerClientId.isEmpty
-          ? null
-          : AppConstants.googleServerClientId,
+    await Firebase.initializeApp(
+      options: kIsWeb ? FirebaseConfig.webOptions : null,
     );
+    if (!kIsWeb) {
+      await GoogleSignIn.instance.initialize(
+        serverClientId: FirebaseConfig.googleWebClientId,
+      );
+    }
   }
 
   Future<UserCredential> signIn(String email, String password) {
@@ -43,6 +46,21 @@ class FirebaseService {
 
   Future<UserCredential?> signInWithGoogle() async {
     try {
+      if (kIsWeb) {
+        final result = await _auth.signInWithPopup(GoogleAuthProvider());
+        if (result.user != null) {
+          final user = result.user!;
+          await createStudentIfMissing(
+            StudentModel(
+              uid: user.uid,
+              fullName: user.displayName ?? '',
+              email: user.email ?? '',
+            ),
+          );
+        }
+        return result;
+      }
+
       final account = await GoogleSignIn.instance.authenticate();
       final token = account.authentication.idToken;
       if (token == null) {
@@ -55,7 +73,7 @@ class FirebaseService {
       final credential = GoogleAuthProvider.credential(idToken: token);
       final result = await _auth.signInWithCredential(credential);
 
-      if (result.additionalUserInfo?.isNewUser == true && result.user != null) {
+      if (result.user != null) {
         final user = result.user!;
         await createStudentIfMissing(
           StudentModel(
@@ -64,8 +82,6 @@ class FirebaseService {
             email: user.email ?? '',
           ),
         );
-      } else if (result.user != null) {
-        await getStudentProfile(result.user!.uid);
       }
       return result;
     } on GoogleSignInException catch (error) {
@@ -99,6 +115,6 @@ class FirebaseService {
 
   Future<void> signOut() async {
     await _auth.signOut();
-    await GoogleSignIn.instance.signOut();
+    if (!kIsWeb) await GoogleSignIn.instance.signOut();
   }
 }
