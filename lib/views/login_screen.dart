@@ -45,7 +45,11 @@ class _LoginScreenState extends State<LoginScreen> {
     if (error != null && _authController.currentUser == null) {
       _showMessage(error);
     } else {
-      context.go(AppRoutes.dashboard);
+      context.go(
+        _authController.isProfileCompleted
+            ? AppRoutes.dashboard
+            : AppRoutes.profileSetup,
+      );
       final profileError = _authController.profileError;
       if (error != null) {
         _showMessage(error);
@@ -63,7 +67,11 @@ class _LoginScreenState extends State<LoginScreen> {
     if (error != null && _authController.currentUser == null) {
       _showMessage(error);
     } else if (_authController.currentUser != null) {
-      context.go(AppRoutes.dashboard);
+      context.go(
+        _authController.isProfileCompleted
+            ? AppRoutes.dashboard
+            : AppRoutes.profileSetup,
+      );
       if (error != null) {
         _showMessage(error);
       } else if (_authController.profileError != null) {

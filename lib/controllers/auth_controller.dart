@@ -15,11 +15,19 @@ class AuthController {
   User? get currentUser => _firebaseService.currentUser;
   StudentModel? get studentProfile => _studentProfile;
   String? get profileError => _profileError;
+  bool get isProfileCompleted => _studentProfile?.profileCompleted ?? false;
 
   Stream<User?> get authenticationChanges =>
       _firebaseService.authenticationChanges;
 
   Future<User?> getInitialUser() => _firebaseService.getInitialUser();
+
+  Future<StudentModel?> loadCurrentStudentProfile() async {
+    final user = currentUser;
+    if (user == null) return null;
+    await _loadStudentProfile(user.uid);
+    return _studentProfile;
+  }
 
   bool isValidEmail(String email) {
     return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email.trim());
@@ -122,6 +130,42 @@ class AuthController {
       return _getAuthError(error.code);
     } catch (_) {
       return 'Could not send the reset email. Check your connection and try again.';
+    }
+  }
+
+  Future<String?> saveAcademicProfile({
+    required String university,
+    required String department,
+    required String degree,
+    required String semester,
+    required String studentId,
+  }) async {
+    final user = currentUser;
+    if (user == null) return 'Please sign in to save your profile.';
+
+    final existingProfile =
+        _studentProfile ??
+        StudentModel(
+          uid: user.uid,
+          fullName: user.displayName ?? '',
+          email: user.email ?? '',
+        );
+
+    try {
+      final updatedProfile = existingProfile.copyWith(
+        university: university.trim(),
+        department: department.trim(),
+        degreeProgram: degree,
+        currentSemester: semester,
+        studentId: studentId.trim(),
+        profileCompleted: true,
+      );
+      await _firebaseService.saveAcademicProfile(updatedProfile);
+      _studentProfile = updatedProfile;
+      _profileError = null;
+      return null;
+    } catch (_) {
+      return 'Could not save your profile. Check your connection and try again.';
     }
   }
 

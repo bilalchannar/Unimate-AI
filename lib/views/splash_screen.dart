@@ -28,7 +28,13 @@ class _SplashScreenState extends State<SplashScreen> {
     final user = await _authController.getInitialUser();
     if (!mounted) return;
     if (user != null) {
-      context.go(AppRoutes.dashboard);
+      await _authController.loadCurrentStudentProfile();
+      if (!mounted) return;
+      context.go(
+        _authController.isProfileCompleted
+            ? AppRoutes.dashboard
+            : AppRoutes.profileSetup,
+      );
     } else {
       context.go(AppRoutes.login);
     }

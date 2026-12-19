@@ -4,16 +4,30 @@ class StudentModel {
     required this.fullName,
     required this.email,
     this.university = '',
+    this.department = '',
     this.degreeProgram = '',
     this.currentSemester = '',
+    this.studentId = '',
+    this.profileCompleted = false,
+    this.gpa,
+    this.cgpa,
+    this.attendedClasses,
+    this.totalClasses,
   });
 
   final String uid;
   final String fullName;
   final String email;
   final String university;
+  final String department;
   final String degreeProgram;
   final String currentSemester;
+  final String studentId;
+  final bool profileCompleted;
+  final double? gpa;
+  final double? cgpa;
+  final int? attendedClasses;
+  final int? totalClasses;
 
   Map<String, dynamic> toMap() {
     return {
@@ -21,9 +35,47 @@ class StudentModel {
       'fullName': fullName,
       'email': email,
       'university': university,
+      'department': department,
       'degreeProgram': degreeProgram,
       'currentSemester': currentSemester,
+      'studentId': studentId,
+      'profileCompleted': profileCompleted,
+      if (gpa != null) 'gpa': gpa,
+      if (cgpa != null) 'cgpa': cgpa,
+      if (attendedClasses != null) 'attendedClasses': attendedClasses,
+      if (totalClasses != null) 'totalClasses': totalClasses,
     };
+  }
+
+  StudentModel copyWith({
+    String? fullName,
+    String? email,
+    String? university,
+    String? department,
+    String? degreeProgram,
+    String? currentSemester,
+    String? studentId,
+    bool? profileCompleted,
+    double? gpa,
+    double? cgpa,
+    int? attendedClasses,
+    int? totalClasses,
+  }) {
+    return StudentModel(
+      uid: uid,
+      fullName: fullName ?? this.fullName,
+      email: email ?? this.email,
+      university: university ?? this.university,
+      department: department ?? this.department,
+      degreeProgram: degreeProgram ?? this.degreeProgram,
+      currentSemester: currentSemester ?? this.currentSemester,
+      studentId: studentId ?? this.studentId,
+      profileCompleted: profileCompleted ?? this.profileCompleted,
+      gpa: gpa ?? this.gpa,
+      cgpa: cgpa ?? this.cgpa,
+      attendedClasses: attendedClasses ?? this.attendedClasses,
+      totalClasses: totalClasses ?? this.totalClasses,
+    );
   }
 
   factory StudentModel.fromMap(Map<String, dynamic> map) {
@@ -32,8 +84,15 @@ class StudentModel {
       fullName: map['fullName'] as String? ?? '',
       email: map['email'] as String? ?? '',
       university: map['university'] as String? ?? '',
+      department: map['department'] as String? ?? '',
       degreeProgram: map['degreeProgram'] as String? ?? '',
       currentSemester: map['currentSemester'] as String? ?? '',
+      studentId: map['studentId'] as String? ?? '',
+      profileCompleted: map['profileCompleted'] as bool? ?? false,
+      gpa: (map['gpa'] as num?)?.toDouble(),
+      cgpa: (map['cgpa'] as num?)?.toDouble(),
+      attendedClasses: (map['attendedClasses'] as num?)?.toInt(),
+      totalClasses: (map['totalClasses'] as num?)?.toInt(),
     );
   }
 }

@@ -109,6 +109,21 @@ class FirebaseService {
     return StudentModel.fromMap(document.data()!);
   }
 
+  Future<void> saveAcademicProfile(StudentModel student) async {
+    final document = _database.collection('students').doc(student.uid);
+    final existingProfile = await document.get();
+    final profileData = <String, dynamic>{
+      ...student.toMap(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    if (!existingProfile.exists) {
+      profileData['createdAt'] = FieldValue.serverTimestamp();
+    }
+
+    await document.set(profileData, SetOptions(merge: true));
+  }
+
   Future<void> sendPasswordReset(String email) {
     return _auth.sendPasswordResetEmail(email: email.trim());
   }

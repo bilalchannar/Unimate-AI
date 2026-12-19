@@ -93,7 +93,7 @@ class _SignupScreenState extends State<SignupScreen> {
     if (error != null && _authController.currentUser == null) {
       _showMessage(error);
     } else {
-      context.go(AppRoutes.dashboard);
+      context.go(AppRoutes.profileSetup);
       _showMessage(error ?? 'Your account is ready. Welcome to UniMate AI!');
     }
   }
@@ -106,7 +106,11 @@ class _SignupScreenState extends State<SignupScreen> {
     if (error != null && _authController.currentUser == null) {
       _showMessage(error);
     } else if (_authController.currentUser != null) {
-      context.go(AppRoutes.dashboard);
+      context.go(
+        _authController.isProfileCompleted
+            ? AppRoutes.dashboard
+            : AppRoutes.profileSetup,
+      );
       if (error != null) {
         _showMessage(error);
       } else if (_authController.profileError != null) {
