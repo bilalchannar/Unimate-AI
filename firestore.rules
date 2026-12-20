@@ -12,6 +12,176 @@ service cloud.firestore {
         && request.auth.uid == studentId
         && resource.data.uid == request.auth.uid
         && request.resource.data.uid == request.auth.uid;
+
+      match /courses/{courseId} {
+        allow read, delete: if request.auth != null
+          && request.auth.uid == studentId;
+        allow create, update: if request.auth != null
+          && request.auth.uid == studentId
+          && request.resource.data.courseId == courseId
+          && request.resource.data.courseName is string
+          && request.resource.data.courseCode is string
+          && request.resource.data.creditHours is int
+          && request.resource.data.creditHours >= 1
+          && request.resource.data.creditHours <= 6
+          && request.resource.data.instructor is string
+          && request.resource.data.description is string
+          && request.resource.data.progress is int
+          && request.resource.data.progress >= 0
+          && request.resource.data.progress <= 100;
+      }
+
+      match /planner_tasks/{taskId} {
+        allow read, delete: if request.auth != null
+          && request.auth.uid == studentId;
+        allow create, update: if request.auth != null
+          && request.auth.uid == studentId
+          && request.resource.data.taskId == taskId
+          && request.resource.data.title is string
+          && request.resource.data.taskType in ['Assignment', 'Quiz', 'Exam', 'Class']
+          && request.resource.data.courseId is string
+          && request.resource.data.courseName is string
+          && request.resource.data.courseCode is string
+          && request.resource.data.dueDate is timestamp
+          && request.resource.data.dueTime is string
+          && request.resource.data.priority in ['High', 'Medium', 'Low']
+          && request.resource.data.isCompleted is bool;
+      }
+
+      match /attendance/{attendanceId} {
+        allow read, delete: if request.auth != null
+          && request.auth.uid == studentId;
+        allow create, update: if request.auth != null
+          && request.auth.uid == studentId
+          && request.resource.data.attendanceId == attendanceId
+          && request.resource.data.courseId == attendanceId
+          && request.resource.data.courseName is string
+          && request.resource.data.courseCode is string
+          && request.resource.data.classesHeld is int
+          && request.resource.data.classesHeld >= 0
+          && request.resource.data.classesAttended is int
+          && request.resource.data.classesAttended >= 0
+          && request.resource.data.classesAttended <= request.resource.data.classesHeld
+          && request.resource.data.requiredPercentage is int
+          && request.resource.data.requiredPercentage >= 1
+          && request.resource.data.requiredPercentage <= 100;
+      }
+
+      match /quizzes/{quizId} {
+        allow read: if request.auth != null && request.auth.uid == studentId;
+        allow create, update: if request.auth != null
+          && request.auth.uid == studentId
+          && request.resource.data.quizId == quizId
+          && request.resource.data.title is string
+          && request.resource.data.courseId is string
+          && request.resource.data.durationMinutes is int
+          && request.resource.data.durationMinutes > 0
+          && request.resource.data.questions is list;
+        allow delete: if request.auth != null && request.auth.uid == studentId;
+      }
+
+      match /quiz_attempts/{attemptId} {
+        allow read, delete: if request.auth != null && request.auth.uid == studentId;
+        allow create: if request.auth != null
+          && request.auth.uid == studentId
+          && request.resource.data.attemptId == attemptId
+          && request.resource.data.quizId is string
+          && request.resource.data.answers is list
+          && request.resource.data.correctCount is int
+          && request.resource.data.incorrectCount is int
+          && request.resource.data.unansweredCount is int
+          && request.resource.data.scorePercentage is number
+          && request.resource.data.submittedAt is timestamp;
+        allow update: if false;
+      }
+
+      match /study_plans/{planId} {
+        allow read, delete: if request.auth != null
+          && request.auth.uid == studentId;
+        allow create: if request.auth != null
+          && request.auth.uid == studentId
+          && request.resource.data.planId == planId
+          && request.resource.data.weekStartDate is timestamp
+          && request.resource.data.availableHoursPerWeek is int
+          && request.resource.data.availableHoursPerWeek >= 1
+          && request.resource.data.availableHoursPerWeek <= 40
+          && request.resource.data.totalStudyBlocks is int
+          && request.resource.data.totalStudyMinutes is int
+          && request.resource.data.blocks is list
+          && request.resource.data.priorities is list;
+        allow update: if request.auth != null
+          && request.auth.uid == studentId
+          && request.resource.data.planId == planId
+          && request.resource.data.blocks is list;
+      }
+
+      match /saved_summaries/{summaryId} {
+        allow read, delete: if request.auth != null
+          && request.auth.uid == studentId;
+        allow create, update: if request.auth != null
+          && request.auth.uid == studentId
+          && request.resource.data.summaryId == summaryId
+          && request.resource.data.courseId is string
+          && request.resource.data.documentTitle is string
+          && request.resource.data.resourceName is string
+          && request.resource.data.summaryType in ['Short', 'Detailed']
+          && request.resource.data.summary is string
+          && request.resource.data.keyPoints is list
+          && request.resource.data.definitions is list;
+      }
+
+      match /saved_notes/{notesId} {
+        allow read, delete: if request.auth != null
+          && request.auth.uid == studentId;
+        allow create, update: if request.auth != null
+          && request.auth.uid == studentId
+          && request.resource.data.notesId == notesId
+          && request.resource.data.courseId is string
+          && request.resource.data.documentTitle is string
+          && request.resource.data.resourceName is string
+          && request.resource.data.notesType in ['Short', 'Detailed']
+          && request.resource.data.topics is list;
+      }
+
+      match /resources/{resourceId} {
+        allow read, delete: if request.auth != null
+          && request.auth.uid == studentId;
+        allow create: if request.auth != null
+          && request.auth.uid == studentId
+          && request.resource.data.resourceId == resourceId
+          && request.resource.data.courseId is string
+          && request.resource.data.courseName is string
+          && request.resource.data.title is string
+          && request.resource.data.fileName is string
+          && request.resource.data.fileType == 'PDF'
+          && request.resource.data.fileSize is int
+          && request.resource.data.fileSize > 0
+          && request.resource.data.fileSize <= 10 * 1024 * 1024
+          && request.resource.data.storagePath is string
+          && request.resource.data.storagePath.matches('students/' + studentId + '/resources/' + resourceId + '/.*');
+        allow update: if request.auth != null
+          && request.auth.uid == studentId
+          && request.resource.data.resourceId == resourceId
+          && request.resource.data.courseId == resource.data.courseId
+          && request.resource.data.storagePath == resource.data.storagePath;
+      }
+
+      match /academic_records/{recordId} {
+        allow read, delete: if request.auth != null
+          && request.auth.uid == studentId;
+        allow create, update: if request.auth != null
+          && request.auth.uid == studentId
+          && recordId == 'current'
+          && request.resource.data.gradingScale == '4.0'
+          && (request.resource.data.previousCgpa == null
+            || (request.resource.data.previousCgpa is number
+              && request.resource.data.previousCgpa >= 0
+              && request.resource.data.previousCgpa <= 4))
+          && (request.resource.data.previousCreditHours == null
+            || (request.resource.data.previousCreditHours is int
+              && request.resource.data.previousCreditHours >= 0
+              && request.resource.data.previousCreditHours <= 300));
+      }
     }
   }
 }

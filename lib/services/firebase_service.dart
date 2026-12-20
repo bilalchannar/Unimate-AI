@@ -1,6 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -113,7 +117,17 @@ class FirebaseService {
     final document = _database.collection('students').doc(student.uid);
     final existingProfile = await document.get();
     final profileData = <String, dynamic>{
-      ...student.toMap(),
+      if (!existingProfile.exists)
+        ...student.toMap()
+      else ...{
+        'fullName': student.fullName,
+        'department': student.department,
+        'university': student.university,
+        'studentId': student.studentId,
+        'currentSemester': student.currentSemester,
+        'degreeProgram': student.degreeProgram,
+        'profileCompleted': student.profileCompleted,
+      },
       'updatedAt': FieldValue.serverTimestamp(),
     };
 
@@ -122,6 +136,31 @@ class FirebaseService {
     }
 
     await document.set(profileData, SetOptions(merge: true));
+  }
+
+  Future<String> uploadProfilePhoto(String path) async {
+    final user = _auth.currentUser;
+    if (user == null) throw StateError('Please sign in first.');
+    final file = File(path);
+    if (!await file.exists()) {
+      throw StateError('Selected image is unavailable.');
+    }
+    final bytes = await file.length();
+    if (bytes == 0 || bytes > 5 * 1024 * 1024) {
+      throw StateError('Choose an image smaller than 5 MB.');
+    }
+    final lowerPath = path.toLowerCase();
+    final extension = lowerPath.endsWith('.png') ? 'png' : 'jpg';
+    final contentType = extension == 'png' ? 'image/png' : 'image/jpeg';
+    final reference = FirebaseStorage.instance.ref(
+      'students/${user.uid}/profile/avatar.$extension',
+    );
+    await reference.putFile(file, SettableMetadata(contentType: contentType));
+    final url = await reference.getDownloadURL();
+    await _database.collection('students').doc(user.uid).update({
+      'profilePhotoUrl': url,
+    });
+    return url;
   }
 
   Future<void> sendPasswordReset(String email) {

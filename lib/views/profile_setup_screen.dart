@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../controllers/auth_controller.dart';
+import '../models/student_model.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
 
@@ -35,6 +36,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   final _formKey = GlobalKey<FormState>();
   final _authController = AuthController();
   final _otherUniversityController = TextEditingController();
+  final _fullNameController = TextEditingController();
   final _otherDepartmentController = TextEditingController();
   final _studentIdController = TextEditingController();
 
@@ -79,6 +81,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   @override
   void dispose() {
     _otherUniversityController.dispose();
+    _fullNameController.dispose();
     _otherDepartmentController.dispose();
     _studentIdController.dispose();
     super.dispose();
@@ -108,6 +111,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     setState(() {
       _loadError = _authController.profileError;
       if (student != null) {
+        _fullNameController.text = student.fullName;
         _university = student.university.isEmpty ? null : student.university;
         final department = student.department.isNotEmpty
             ? student.department
@@ -152,12 +156,24 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     final department = _department == 'Other'
         ? _otherDepartmentController.text.trim()
         : _department!.trim();
-    final error = await _authController.saveAcademicProfile(
-      university: university,
-      department: department,
-      degree: _degree,
-      semester: _semester!,
-      studentId: _studentIdController.text,
+    final user = _authController.currentUser!;
+    final current =
+        _authController.studentProfile ??
+        StudentModel(
+          uid: user.uid,
+          fullName: user.displayName ?? '',
+          email: user.email ?? '',
+        );
+    final error = await _authController.updateStudentProfile(
+      current.copyWith(
+        fullName: _fullNameController.text.trim(),
+        university: university,
+        department: department,
+        degreeProgram: _degree,
+        currentSemester: _semester!,
+        studentId: _studentIdController.text.trim(),
+        profileCompleted: true,
+      ),
     );
     if (!mounted) return;
     setState(() => _saving = false);
@@ -165,12 +181,13 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       _showMessage(error);
       return;
     }
-    context.go(AppRoutes.dashboard);
+    if (widget.isEditing) _showMessage('Profile updated.');
+    context.go(widget.isEditing ? AppRoutes.profile : AppRoutes.dashboard);
   }
 
   Future<void> _goBack() async {
     if (widget.isEditing) {
-      context.go(AppRoutes.dashboard);
+      context.go(AppRoutes.profile);
       return;
     }
     await _authController.signOut();
@@ -309,7 +326,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  'Make it yours',
+                  widget.isEditing ? 'Edit your profile' : 'Make it yours',
                   style: textTheme.headlineMedium?.copyWith(
                     color: AppColors.primaryText,
                     fontSize: 29,
@@ -325,6 +342,14 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
+                _fieldLabel('Full name'),
+                const SizedBox(height: 7),
+                _textInput(
+                  controller: _fullNameController,
+                  hint: 'Enter your full name',
+                  validator: _required,
+                ),
+                const SizedBox(height: 16),
                 _fieldLabel('University'),
                 const SizedBox(height: 7),
                 _dropdown<String>(
@@ -576,8 +601,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     color: Colors.white,
                   ),
                 )
-              : const Text(
-                  'Continue',
+              : Text(
+                  widget.isEditing ? 'Save changes' : 'Continue',
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
         ),

@@ -171,6 +171,46 @@ class AuthController {
 
   Future<void> signOut() => _firebaseService.signOut();
 
+  Future<String?> updateStudentProfile(StudentModel updated) async {
+    final user = currentUser;
+    if (user == null) return 'Please sign in to update your profile.';
+    if (updated.uid != user.uid ||
+        updated.email.toLowerCase() != (user.email ?? '').toLowerCase()) {
+      return 'Account details cannot be changed here.';
+    }
+    if (updated.fullName.trim().isEmpty ||
+        updated.university.trim().isEmpty ||
+        updated.department.trim().isEmpty ||
+        updated.degreeProgram.trim().isEmpty ||
+        updated.currentSemester.trim().isEmpty) {
+      return 'Complete all required profile fields.';
+    }
+    try {
+      await _firebaseService.saveAcademicProfile(updated);
+      if (updated.fullName != user.displayName) {
+        await user.updateDisplayName(updated.fullName.trim());
+      }
+      _studentProfile = updated;
+      return null;
+    } catch (_) {
+      return 'Could not save your profile. Check your connection and try again.';
+    }
+  }
+
+  Future<String?> uploadProfilePhoto(String path) async {
+    final user = currentUser;
+    final profile = _studentProfile;
+    if (user == null || profile == null) return 'Please sign in first.';
+    try {
+      final url = await _firebaseService.uploadProfilePhoto(path);
+      final updated = profile.copyWith(profilePhotoUrl: url);
+      _studentProfile = updated;
+      return null;
+    } catch (_) {
+      return 'Profile photo could not be uploaded. Check Firebase Storage rules.';
+    }
+  }
+
   Future<void> _loadStudentProfile(String uid) async {
     _profileError = null;
     try {

@@ -8,6 +8,7 @@ class StudentModel {
     this.degreeProgram = '',
     this.currentSemester = '',
     this.studentId = '',
+    this.profilePhotoUrl = '',
     this.profileCompleted = false,
     this.gpa,
     this.cgpa,
@@ -23,6 +24,7 @@ class StudentModel {
   final String degreeProgram;
   final String currentSemester;
   final String studentId;
+  final String profilePhotoUrl;
   final bool profileCompleted;
   final double? gpa;
   final double? cgpa;
@@ -39,6 +41,7 @@ class StudentModel {
       'degreeProgram': degreeProgram,
       'currentSemester': currentSemester,
       'studentId': studentId,
+      'profilePhotoUrl': profilePhotoUrl,
       'profileCompleted': profileCompleted,
       if (gpa != null) 'gpa': gpa,
       if (cgpa != null) 'cgpa': cgpa,
@@ -55,6 +58,7 @@ class StudentModel {
     String? degreeProgram,
     String? currentSemester,
     String? studentId,
+    String? profilePhotoUrl,
     bool? profileCompleted,
     double? gpa,
     double? cgpa,
@@ -70,6 +74,7 @@ class StudentModel {
       degreeProgram: degreeProgram ?? this.degreeProgram,
       currentSemester: currentSemester ?? this.currentSemester,
       studentId: studentId ?? this.studentId,
+      profilePhotoUrl: profilePhotoUrl ?? this.profilePhotoUrl,
       profileCompleted: profileCompleted ?? this.profileCompleted,
       gpa: gpa ?? this.gpa,
       cgpa: cgpa ?? this.cgpa,
@@ -88,6 +93,7 @@ class StudentModel {
       degreeProgram: map['degreeProgram'] as String? ?? '',
       currentSemester: map['currentSemester'] as String? ?? '',
       studentId: map['studentId'] as String? ?? '',
+      profilePhotoUrl: map['profilePhotoUrl'] as String? ?? '',
       profileCompleted: map['profileCompleted'] as bool? ?? false,
       gpa: (map['gpa'] as num?)?.toDouble(),
       cgpa: (map['cgpa'] as num?)?.toDouble(),

@@ -1,3 +1,6 @@
+import '../services/academic_record_service.dart';
+import '../services/planner_service.dart';
+import '../models/planner_task_model.dart';
 import '../models/student_model.dart';
 import '../services/firebase_service.dart';
 
@@ -8,6 +11,8 @@ class DashboardController {
   final FirebaseService _firebaseService;
 
   StudentModel? studentProfile;
+  List<PlannerTaskModel> classes = [], deadlines = [];
+  String? warning;
   bool isLoading = true;
   String? errorMessage;
 
@@ -55,6 +60,48 @@ class DashboardController {
 
     try {
       studentProfile = await _firebaseService.getStudentProfile(user.uid);
+      if (studentProfile?.profileCompleted != true) return;
+      warning = null;
+      final planner = PlannerService();
+      try {
+        final tasks = await planner.getTasks();
+        final now = DateTime.now();
+        classes = tasks
+            .where(
+              (t) =>
+                  t.taskType == 'Class' &&
+                  t.dueDate.year == now.year &&
+                  t.dueDate.month == now.month &&
+                  t.dueDate.day == now.day,
+            )
+            .toList();
+        deadlines = tasks
+            .where((t) => t.taskType != 'Class' && !t.isCompleted)
+            .toList();
+      } catch (_) {
+        warning = 'Planner unavailable';
+      }
+      try {
+        final records = await planner.getAttendanceRecords();
+        studentProfile = studentProfile!.copyWith(
+          totalClasses: records.fold<int>(0, (n, t) => n + t.classesHeld),
+          attendedClasses: records.fold<int>(
+            0,
+            (n, t) => n + t.classesAttended,
+          ),
+        );
+      } catch (_) {
+        warning = 'Attendance unavailable';
+      }
+      try {
+        final data = await AcademicRecordService().load();
+        studentProfile = studentProfile!.copyWith(
+          gpa: (data['semesterGpa'] as num?)?.toDouble(),
+          cgpa: (data['estimatedCgpa'] as num?)?.toDouble(),
+        );
+      } catch (_) {
+        warning = 'Academic record unavailable';
+      }
     } catch (_) {
       errorMessage = 'Your dashboard data could not be loaded.';
     } finally {
