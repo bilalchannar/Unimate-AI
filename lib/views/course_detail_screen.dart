@@ -13,6 +13,11 @@ import '../l10n/tr.dart';
 import '../theme/app_palette.dart';
 import '../widgets/controller_scope.dart';
 import '../widgets/main_bottom_navigation.dart';
+import '../widgets/app_dialog.dart';
+import '../widgets/app_dropdown.dart';
+import '../widgets/app_sheet.dart';
+import '../widgets/app_tile.dart';
+import '../widgets/empty_state_widget.dart';
 
 class CourseDetailScreen extends StatefulWidget {
   const CourseDetailScreen({required this.courseId, super.key});
@@ -54,32 +59,29 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   Future<void> _showOptions() async {
     final course = _course;
     if (course == null) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: _colors.surface,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: Icon(Icons.edit_outlined, color: _colors.primary),
-              title: Text(tr('Edit course')),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _editCourse(course);
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.delete_outline, color: _colors.error),
-              title: Text(tr('Delete course')),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _confirmDelete(course);
-              },
-            ),
-          ],
+    await showAppSheet<void>(
+      context,
+      title: course.courseName,
+      subtitle: course.courseCode,
+      children: (sheetContext) => [
+        AppTile(
+          icon: Icons.edit_outlined,
+          title: tr('Edit course'),
+          onTap: () {
+            Navigator.pop(sheetContext);
+            _editCourse(course);
+          },
         ),
-      ),
+        AppTile(
+          icon: Icons.delete_outline,
+          color: _colors.error,
+          title: tr('Delete course'),
+          onTap: () {
+            Navigator.pop(sheetContext);
+            _confirmDelete(course);
+          },
+        ),
+      ],
     );
   }
 
@@ -96,73 +98,91 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       builder: (dialogContext) => ControllerScope(
         controllers: [name, code, instructor, description],
         child: StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-            backgroundColor: _colors.surface,
-            title: Text(tr('Edit course')),
-            content: Form(
+          builder: (context, setDialogState) => AppDialog(
+            icon: Icons.edit_note_rounded,
+            title: tr('Edit course'),
+            subtitle: course.courseName,
+            action: tr('Save'),
+            onAction: () {
+              if (!form.currentState!.validate()) return;
+              Navigator.pop(
+                dialogContext,
+                CourseModel(
+                  courseId: course.courseId,
+                  courseName: name.text,
+                  courseCode: code.text,
+                  creditHours: hours,
+                  instructor: instructor.text,
+                  description: description.text,
+                  syllabusUrl: course.syllabusUrl,
+                  syllabusFileName: course.syllabusFileName,
+                  progress: progress,
+                ),
+              );
+            },
+            child: Form(
               autovalidateMode: AutovalidateMode.onUserInteraction,
               key: form,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _editField(name, tr('Course name')),
-                    _editField(code, tr('Course code')),
-                    DropdownButtonFormField<int>(
-                      initialValue: hours.clamp(1, 6),
-                      decoration: InputDecoration(
-                        labelText: tr('Credit hours'),
-                      ),
-                      items: List.generate(
-                        6,
-                        (i) => DropdownMenuItem(
-                          value: i + 1,
-                          child: Text('${i + 1}'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _editField(name, tr('Course name'), Icons.menu_book_outlined),
+                  _editField(code, tr('Course code'), Icons.tag_rounded),
+                  AppDropdown<int>(
+                    value: hours.clamp(1, 6),
+                    options: const [1, 2, 3, 4, 5, 6],
+                    textOf: (hours) => '$hours',
+                    decoration: InputDecoration(
+                      labelText: tr('Credit hours'),
+                      prefixIcon: const Icon(Icons.schedule_outlined, size: 19),
+                    ),
+                    onChanged: (value) =>
+                        setDialogState(() => hours = value ?? hours),
+                  ),
+                  const SizedBox(height: 14),
+                  _editField(
+                    instructor,
+                    tr('Instructor'),
+                    Icons.person_outline,
+                  ),
+                  _editField(
+                    description,
+                    tr('Description'),
+                    Icons.notes_outlined,
+                    required: false,
+                  ),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 2),
+                    decoration: BoxDecoration(
+                      color: _colors.background,
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: _colors.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr('Course progress: {n}%', {'n': progress}),
+                          style: TextStyle(
+                            color: _colors.text,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                      onChanged: (value) =>
-                          setDialogState(() => hours = value ?? hours),
+                        Slider(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          value: progress.toDouble(),
+                          max: 100,
+                          divisions: 100,
+                          onChanged: (v) =>
+                              setDialogState(() => progress = v.round()),
+                        ),
+                      ],
                     ),
-                    Text(tr('Course progress: {n}%', {'n': progress})),
-                    Slider(
-                      value: progress.toDouble(),
-                      max: 100,
-                      divisions: 100,
-                      onChanged: (v) =>
-                          setDialogState(() => progress = v.round()),
-                    ),
-                    _editField(instructor, tr('Instructor')),
-                    _editField(description, tr('Description'), required: false),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: Text(tr('Cancel')),
-              ),
-              FilledButton(
-                onPressed: () {
-                  if (!form.currentState!.validate()) return;
-                  Navigator.pop(
-                    dialogContext,
-                    CourseModel(
-                      courseId: course.courseId,
-                      courseName: name.text,
-                      courseCode: code.text,
-                      creditHours: hours,
-                      instructor: instructor.text,
-                      description: description.text,
-                      syllabusUrl: course.syllabusUrl,
-                      syllabusFileName: course.syllabusFileName,
-                      progress: progress,
-                    ),
-                  );
-                },
-                child: Text(tr('Save')),
-              ),
-            ],
           ),
         ),
       ),
@@ -179,29 +199,17 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   }
 
   Future<void> _confirmDelete(CourseModel course) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: _colors.surface,
-        title: Text(tr('Delete course?')),
-        content: Text(
-          tr('Remove {title} from your courses? This cannot be undone.', {
-            'title': course.courseName,
-          }),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(tr('Cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(tr('Delete'), style: TextStyle(color: _colors.error)),
-          ),
-        ],
-      ),
+    final confirmed = await confirmAction(
+      context,
+      icon: Icons.delete_outline,
+      title: tr('Delete course?'),
+      message: tr('Remove {title} from your courses? This cannot be undone.', {
+        'title': course.courseName,
+      }),
+      action: tr('Delete'),
+      isDanger: true,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     final error = await _controller.delete(course.courseId);
     if (!mounted) return;
     if (error != null) {
@@ -508,58 +516,92 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
 
   Widget _materials(CourseModel course) => FutureBuilder(
     future: ResourceService().getResources(),
-    builder: (context, snapshot) => Column(
-      children: [
-        if (snapshot.hasError) Text(tr('Could not load course materials.')),
-        if (snapshot.hasData)
-          for (final file in snapshot.data!.where(
-            (f) => f.courseId == course.courseId,
-          ))
-            ListTile(
-              title: Text(file.title),
-              leading: const Icon(Icons.picture_as_pdf_outlined),
-              onTap: () => context.push(AppRoutes.resources, extra: file),
-            ),
-        TextButton(
-          onPressed: () => context.push(AppRoutes.resources),
-          child: Text(tr('Resources library')),
-        ),
-      ],
-    ),
+    builder: (context, snapshot) {
+      final files = snapshot.data?.where((f) => f.courseId == course.courseId);
+      return _tabList(
+        failed: snapshot.hasError
+            ? tr('Could not load course materials.')
+            : null,
+        emptyIcon: Icons.folder_open_outlined,
+        items: files == null
+            ? null
+            : [
+                for (final file in files)
+                  AppTile(
+                    icon: Icons.picture_as_pdf_outlined,
+                    title: file.title,
+                    isName: true,
+                    onTap: () => context.push(AppRoutes.resources, extra: file),
+                  ),
+              ],
+        link: tr('Resources library'),
+        onLink: () => context.push(AppRoutes.resources),
+      );
+    },
   );
+
   Widget _futureTab() {
     final type = ['', 'Assignment', 'Quiz', 'Exam'][_tab];
     return FutureBuilder(
       future: PlannerService().getTasks(),
       builder: (context, snapshot) {
-        final items = snapshot.data?.where(
+        final tasks = snapshot.data?.where(
           (t) => t.courseId == widget.courseId && t.taskType == type,
         );
-        return Column(
-          children: [
-            if (snapshot.hasError)
-              Text(tr('Could not load tasks.'))
-            else if (items == null)
-              const CircularProgressIndicator()
-            else if (items.isEmpty)
-              Text(tr('No items yet.'))
-            else
-              for (final t in items)
-                ListTile(
-                  title: Text(t.title),
-                  subtitle: Text(
-                    trJoin([trDate('MMM d, y', t.dueDate), trTime(t.dueDate)]),
-                  ),
-                ),
-            TextButton(
-              onPressed: () => context.go(AppRoutes.planner),
-              child: Text(tr('Open planner')),
-            ),
-          ],
+        return _tabList(
+          failed: snapshot.hasError ? tr('Could not load tasks.') : null,
+          emptyIcon: Icons.event_available_outlined,
+          items: tasks == null
+              ? null
+              : [
+                  for (final task in tasks)
+                    AppTile(
+                      icon: task.isCompleted
+                          ? Icons.check_circle_outline
+                          : Icons.event_note_outlined,
+                      color: task.isCompleted ? _colors.success : null,
+                      title: task.title,
+                      isName: true,
+                      subtitle: trJoin([
+                        trDate('MMM d, y', task.dueDate),
+                        trTime(task.dueDate),
+                      ]),
+                    ),
+                ],
+          link: tr('Open planner'),
+          onLink: () => context.go(AppRoutes.planner),
         );
       },
     );
   }
+
+  /// The items of a tab once they are loaded, and a [link] to all of them.
+  Widget _tabList({
+    required String? failed,
+    required IconData emptyIcon,
+    required List<Widget>? items,
+    required String link,
+    required VoidCallback onLink,
+  }) => Column(
+    children: [
+      if (failed != null)
+        EmptyStateWidget.failed(message: failed)
+      else if (items == null)
+        const Padding(
+          padding: EdgeInsets.all(24),
+          child: CircularProgressIndicator(),
+        )
+      else if (items.isEmpty)
+        EmptyStateWidget(icon: emptyIcon, message: tr('No items yet.'))
+      else
+        ...items,
+      const SizedBox(height: 8),
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton(onPressed: onLink, child: Text(link)),
+      ),
+    ],
+  );
 
   Widget _aboutValue(String label, String value) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -585,10 +627,11 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   );
   Widget _editField(
     TextEditingController controller,
-    String label, {
+    String label,
+    IconData icon, {
     bool required = true,
   }) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.only(bottom: 14),
     child: TextFormField(
       controller: controller,
       validator: required
@@ -597,7 +640,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
           : null,
       decoration: InputDecoration(
         labelText: label,
-        border: const OutlineInputBorder(),
+        prefixIcon: Icon(icon, size: 19),
       ),
     ),
   );

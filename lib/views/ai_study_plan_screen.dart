@@ -11,6 +11,10 @@ import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
 import '../widgets/name_text.dart';
+import '../widgets/app_dialog.dart';
+import '../widgets/app_tile.dart';
+import '../widgets/custom_button.dart';
+import '../widgets/empty_state_widget.dart';
 
 class AiStudyPlanScreen extends StatefulWidget {
   const AiStudyPlanScreen({super.key});
@@ -132,22 +136,14 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        SizedBox(
-                          height: 42,
-                          child: ElevatedButton.icon(
-                            onPressed: _loading ? null : _generate,
-                            icon: const Icon(Icons.autorenew, size: 17),
-                            label: Text(
-                              _plan == null ? tr('Generate') : tr('Regenerate'),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(11),
-                              ),
-                            ),
-                          ),
+                        CustomButton(
+                          label: _plan == null
+                              ? tr('Generate')
+                              : tr('Regenerate'),
+                          icon: _plan == null
+                              ? Icons.auto_awesome
+                              : Icons.autorenew,
+                          onPressed: _loading ? null : _generate,
                         ),
                         if (_error != null)
                           Padding(
@@ -372,25 +368,25 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
     child: InkWell(
       onTap: () => showDialog<void>(
         context: context,
-        builder: (context) => AlertDialog(
-          backgroundColor: _colors.surface,
-          title: Text(block.topic),
-          content: Text(
-            [
-              '${block.courseName} (${block.courseCode})',
-              trJoin([trDate('EEEE, MMM d', block.date), trTime(block.date)]),
-              trJoin([
-                tr('{n} minutes', {'n': block.durationMinutes}),
-                tr('{level} priority', {'level': tr(block.priority)}),
-              ]),
-            ].join('\n'),
+        builder: (context) => AppDialog(
+          icon: Icons.auto_stories_outlined,
+          title: block.topic,
+          subtitle: '${block.courseName} (${block.courseCode})',
+          cancel: tr('Close'),
+          child: Column(
+            children: [
+              AppTile(
+                icon: Icons.calendar_month_outlined,
+                title: trDate('EEEE, MMM d', block.date),
+                subtitle: trTime(block.date),
+              ),
+              AppTile(
+                icon: Icons.timer_outlined,
+                title: tr('{n} minutes', {'n': block.durationMinutes}),
+                subtitle: tr('{level} priority', {'level': tr(block.priority)}),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(tr('Close')),
-            ),
-          ],
         ),
       ),
       borderRadius: BorderRadius.circular(12),
@@ -467,14 +463,8 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
     ),
   );
 
-  Widget _empty(String text) => Container(
-    padding: const EdgeInsets.all(14),
-    decoration: _card(),
-    child: Text(
-      text,
-      style: TextStyle(color: _colors.secondaryText, fontSize: 11, height: 1.4),
-    ),
-  );
+  Widget _empty(String text) =>
+      EmptyStateWidget(icon: Icons.event_note_outlined, message: text);
 
   Future<void> _generate() async {
     final hours = int.tryParse(_hours.text);
@@ -504,19 +494,6 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
       }
     });
   }
-
-  BoxDecoration _card() => BoxDecoration(
-    color: _colors.surface,
-    borderRadius: BorderRadius.circular(15),
-    border: Border.all(color: _colors.border),
-    boxShadow: [
-      BoxShadow(
-        color: Colors.black.withValues(alpha: .03),
-        blurRadius: 9,
-        offset: const Offset(0, 3),
-      ),
-    ],
-  );
 
   TextStyle get _eyebrow => TextStyle(
     color: _colors.primary,

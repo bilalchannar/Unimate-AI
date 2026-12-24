@@ -7,6 +7,9 @@ import '../routes/app_routes.dart';
 import '../services/account_service.dart';
 import '../widgets/app_notice.dart';
 import '../widgets/unimate_logo.dart';
+import '../widgets/custom_button.dart';
+import '../widgets/icon_badge.dart';
+import '../theme/app_palette.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
   const ResetPasswordScreen({super.key});
@@ -22,6 +25,7 @@ class _ResetPasswordState extends State<ResetPasswordScreen> {
   final password = TextEditingController();
   final confirm = TextEditingController();
   bool busy = false;
+  bool _hidden = true;
   @override
   void dispose() {
     AccountService.passwordRecovery = false;
@@ -82,63 +86,110 @@ class _ResetPasswordState extends State<ResetPasswordScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          Row(
-            children: [
-              if (!recovering)
-                IconButton(
-                  tooltip: tr('Back'),
-                  onPressed: () => context.canPop()
-                      ? context.pop()
-                      : context.go(AppRoutes.settings),
-                  icon: const Icon(Icons.arrow_back),
+  Widget build(BuildContext context) {
+    final colors = AppPalette.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                Row(
+                  children: [
+                    if (!recovering)
+                      IconButton(
+                        tooltip: tr('Back'),
+                        onPressed: () => context.canPop()
+                            ? context.pop()
+                            : context.go(AppRoutes.settings),
+                        icon: const Icon(Icons.arrow_back),
+                      ),
+                    const UniMateLogo(),
+                  ],
                 ),
-              const UniMateLogo(),
-            ],
-          ),
-          const SizedBox(height: 32),
-          Text(
-            tr('Set a new password'),
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          const SizedBox(height: 24),
-          if (askCurrent) ...[
-            TextField(
-              controller: current,
-              maxLength: 128,
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: tr('Current password'),
-                helperText: tr(
-                  'Forgot it? Log out and choose “Forgot password?”.',
+                const SizedBox(height: 28),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: colors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const IconBadge(Icons.lock_reset_rounded, size: 54),
+                      const SizedBox(height: 16),
+                      Text(
+                        tr('Set a new password'),
+                        style: TextStyle(
+                          color: colors.text,
+                          fontSize: 23,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        tr('Use at least 8 characters.'),
+                        style: TextStyle(
+                          color: colors.secondaryText,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      if (askCurrent) ...[
+                        _field(
+                          current,
+                          tr('Current password'),
+                          helper: tr(
+                            'Forgot it? Log out and choose “Forgot password?”.',
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                      _field(password, tr('New password')),
+                      const SizedBox(height: 16),
+                      _field(confirm, tr('Confirm password')),
+                      const SizedBox(height: 22),
+                      CustomButton(
+                        label: tr('Update password'),
+                        isLoading: busy,
+                        onPressed: save,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ),
-            const SizedBox(height: 16),
-          ],
-          TextField(
-            controller: password,
-            maxLength: 128,
-            obscureText: true,
-            decoration: InputDecoration(labelText: tr('New password')),
           ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: confirm,
-            maxLength: 128,
-            obscureText: true,
-            decoration: InputDecoration(labelText: tr('Confirm password')),
-          ),
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: busy ? null : save,
-            child: Text(busy ? tr('Saving...') : tr('Update password')),
-          ),
-        ],
+        ),
+      ),
+    );
+  }
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    String? helper,
+  }) => TextField(
+    controller: controller,
+    maxLength: 128,
+    obscureText: _hidden,
+    decoration: InputDecoration(
+      labelText: label,
+      helperText: helper,
+      helperMaxLines: 3,
+      counterText: '',
+      prefixIcon: const Icon(Icons.lock_outline, size: 20),
+      suffixIcon: IconButton(
+        tooltip: _hidden ? tr('Show password') : tr('Hide password'),
+        onPressed: () => setState(() => _hidden = !_hidden),
+        icon: Icon(
+          _hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+          size: 20,
+        ),
       ),
     ),
   );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'l10n/urdu_calendar.dart';
 import 'routes/app_routes.dart';
 import 'theme/app_theme.dart';
 import 'services/app_preferences.dart';
@@ -52,7 +53,10 @@ class _UniMateAppState extends State<UniMateApp> {
     // Urdu is laid out from right to left. Roman Urdu uses English letters.
     locale: Locale(_language == 'Urdu' ? 'ur' : 'en'),
     supportedLocales: const [Locale('en'), Locale('ur')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    localizationsDelegates: const [
+      UrduCalendar.delegate,
+      ...GlobalMaterialLocalizations.delegates,
+    ],
     routerConfig: AppRoutes.router,
   );
 }

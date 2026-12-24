@@ -9,10 +9,11 @@ import '../controllers/courses_controller.dart';
 import '../controllers/planner_controller.dart';
 import '../models/attendance_model.dart';
 import '../models/course_model.dart';
-import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
-import '../widgets/name_text.dart';
+import '../widgets/app_dropdown.dart';
+import '../widgets/empty_state_widget.dart';
+import '../widgets/custom_button.dart';
 
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key});
@@ -158,28 +159,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                           const SizedBox(height: 14),
                           _warningCard(calculations, current, below),
                           const SizedBox(height: 15),
-                          SizedBox(
-                            height: 47,
-                            child: ElevatedButton(
-                              onPressed: _saving ? null : _save,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              child: _saving
-                                  ? const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : Text(tr('Save attendance')),
-                            ),
+                          CustomButton(
+                            label: tr('Save attendance'),
+                            isLoading: _saving,
+                            onPressed: _save,
                           ),
                           if (_validationError != null)
                             Padding(
@@ -253,29 +236,19 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           ),
         ),
         const SizedBox(height: 7),
-        DropdownButtonFormField<String>(
-          isExpanded: true,
-          initialValue: course.courseId,
-          decoration: const InputDecoration(
-            isDense: true,
-            border: InputBorder.none,
-            contentPadding: EdgeInsets.zero,
+        AppDropdown<String>(
+          value: course.courseId,
+          options: [for (final item in _courses) item.courseId],
+          textOf: (id) {
+            final item = _courses.firstWhere((item) => item.courseId == id);
+            return '${item.courseName} · ${item.courseCode}';
+          },
+          style: TextStyle(
+            color: _colors.primary,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
-          items: _courses
-              .map(
-                (item) => DropdownMenuItem(
-                  value: item.courseId,
-                  child: NameText(
-                    '${item.courseName} · ${item.courseCode}',
-                    style: TextStyle(
-                      color: _colors.primary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              )
-              .toList(),
+          decoration: const InputDecoration.collapsed(hintText: ''),
           onChanged: (id) {
             final value = _courses.firstWhere((item) => item.courseId == id);
             setState(() => _selected = value);
@@ -336,14 +309,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 10,
             vertical: 10,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: _colors.border),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: _colors.border),
           ),
         ),
       ),
@@ -560,24 +525,15 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     ),
   );
 
-  Widget _emptyCourses() => Container(
-    padding: const EdgeInsets.all(20),
-    decoration: _cardDecoration(),
-    child: Column(
-      children: [
-        Text(
-          tr(
-            _coursesController.errorMessage ??
-                'Add a course before recording attendance.',
-          ),
-          textAlign: TextAlign.center,
-          style: TextStyle(color: _colors.secondaryText, fontSize: 13),
-        ),
-        if (_coursesController.errorMessage != null)
-          TextButton(onPressed: _load, child: Text(tr('Try again'))),
-      ],
-    ),
-  );
+  Widget _emptyCourses() {
+    final failed = _coursesController.errorMessage;
+    return failed == null
+        ? EmptyStateWidget(
+            icon: Icons.menu_book_outlined,
+            message: tr('Add a course before recording attendance.'),
+          )
+        : EmptyStateWidget.failed(message: tr(failed), onRetry: _load);
+  }
 
   Future<void> _save() async {
     final course = _selected;

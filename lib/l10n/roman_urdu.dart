@@ -369,7 +369,6 @@ const romanUrdu = <String, String>{
       'Password reset ki email mangi gayi hai. Apna inbox dekhein.',
   'Reset password': 'Password reset karein',
   'Email address': 'Email address',
-  'Sending…': 'Bheja ja raha hai…',
   'Send email': 'Email bhejein',
   'Privacy Policy': 'Privacy Policy',
   'Terms of Service': 'Terms of Service',
@@ -568,7 +567,7 @@ const romanUrdu = <String, String>{
   '{n} task due this week': 'Is hafte {n} kaam baqi',
   '{n} tasks due this week': 'Is hafte {n} kaam baqi',
   'Add task': 'Kaam shamil karein',
-  'Add task / exam': 'Kaam ya exam shamil karein',
+  'Add task / exam': 'Naya kaam ya exam',
   'Study insights': 'Parhai ka jaiza',
   'Exam preparation report': 'Imtihan ki taiyari ki report',
   'Available practice quizzes': 'Dastyab quizzes',
@@ -577,8 +576,6 @@ const romanUrdu = <String, String>{
       'Kaam shamil karne se pehle course shamil karein.',
   'Add Task / Exam': 'Kaam ya exam shamil karein',
   'Edit task': 'Kaam badlein',
-  'NEW PLANNER ITEM': 'NAYA KAAM',
-  'EDIT PLANNER ITEM': 'KAAM MEIN TABDEELI',
   'Set a deadline and keep everything in one place.':
       'Deadline lagayein aur sab kuch ek jagah rakhein.',
   'Task': 'Kaam',
@@ -710,7 +707,6 @@ const romanUrdu = <String, String>{
   'Forgot it? Log out and choose “Forgot password?”.':
       'Bhool gaye? Log out kar ke “Password bhool gaye?” chunein.',
   'New password': 'Naya password',
-  'Saving...': 'Save ho raha hai...',
   'Update password': 'Password badlein',
   'Add a course before uploading a resource.':
       'File upload karne se pehle course shamil karein.',
@@ -851,7 +847,38 @@ const romanUrdu = <String, String>{
   'Electrical Engineering': 'Electrical Engineering',
   'Business Administration': 'Business Administration',
   'hrs': 'ghante',
-  'Page not found · Return home': 'Page nahi mila · Home par jayein',
   '{greeting}, {name}': '{greeting}, {name}',
   '{day}, {time}': '{day}, {time}',
+  'Tomorrow': 'Kal',
+  'Next week': 'Agle hafte',
+  'Done': 'Ho gaya',
+  'Date': 'Tareekh',
+  'Time': 'Waqt',
+  'Choose a time': 'Waqt chunein',
+  'Starts at': 'Shuru hone ka waqt',
+  'It will be removed from your timetable.':
+      'Yeh aap ke timetable se hata di jaye gi.',
+  'See where you stand and what to study next.':
+      'Dekhein aap kahan khare hain aur aage kya parhna hai.',
+  'Choose a PDF or enter a topic': 'PDF chunein ya topic likhein',
+  'What do you want to study?': 'Aap kya parhna chahte hain?',
+  'Use your own PDF, or write the topic yourself.':
+      'Apni PDF istemal karein, ya topic khud likhein.',
+  'PDF · up to 10 MB': 'PDF, zyada se zyada 10 MB',
+  'Write a topic, or paste text from your notes.':
+      'Topic likhein, ya apne notes ka text paste karein.',
+  'For example: binary search trees': 'Misal ke taur par: binary search trees',
+  'We will email you a link to set a new password.':
+      'Hum aap ko naya password rakhne ka link email karein ge.',
+  '{n} deadline ahead': '{n} deadline baqi',
+  '{n} deadlines ahead': '{n} deadlines baqi',
+  'Used to work out your overall CGPA.':
+      'Is se aap ka majmui CGPA nikala jata hai.',
+  'Changes every screen and reminder.':
+      'Is se har screen aur reminder ki zaban badalti hai.',
+  'Page not found': 'Page nahi mila',
+  'This link is wrong, or the page has moved.':
+      'Yeh link ghalat hai, ya page kahin aur chala gaya hai.',
+  'Return home': 'Home par wapas jayein',
+  '{n} hour': '{n} ghanta',
 };

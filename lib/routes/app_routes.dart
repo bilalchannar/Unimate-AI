@@ -4,7 +4,6 @@ import '../views/reset_password_screen.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../l10n/tr.dart';
 import '../models/resource_model.dart';
 
 import 'package:go_router/go_router.dart';
@@ -35,6 +34,7 @@ import '../views/settings_screen.dart';
 import '../views/gpa_calculator_screen.dart';
 import '../views/signup_screen.dart';
 import '../views/splash_screen.dart';
+import '../views/not_found_screen.dart';
 
 class AppRoutes {
   static const resetPassword = '/reset-password';
@@ -68,14 +68,7 @@ class AppRoutes {
   static const authLanding = '/auth-landing';
   static final GoRouter router = GoRouter(
     initialLocation: '/',
-    errorBuilder: (context, state) => Scaffold(
-      body: Center(
-        child: FilledButton(
-          onPressed: () => context.go(dashboard),
-          child: Text(tr('Page not found · Return home')),
-        ),
-      ),
-    ),
+    errorBuilder: (context, state) => const NotFoundScreen(),
     redirect: (context, state) {
       final signedIn = Supabase.instance.client.auth.currentUser != null;
       final path = state.matchedLocation;

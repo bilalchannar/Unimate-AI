@@ -11,6 +11,7 @@ import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
+import '../widgets/empty_state_widget.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -125,23 +126,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           onChanged: (value) => setState(() => _query = value),
                           decoration: InputDecoration(
                             hintText: tr('Search courses'),
-                            prefixIcon: Icon(
-                              Icons.search,
-                              color: _colors.secondaryText,
-                            ),
-                            filled: true,
-                            fillColor: _colors.surface,
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 13,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(color: _colors.border),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(color: _colors.border),
-                            ),
+                            prefixIcon: const Icon(Icons.search),
                           ),
                         ),
                         const SizedBox(height: 27),
@@ -242,23 +227,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
   }
 
-  Widget _message(String message, {VoidCallback? onRetry}) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
-    alignment: Alignment.center,
-    decoration: _cardDecoration(_colors),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: TextStyle(color: _colors.secondaryText),
-        ),
-        if (onRetry != null)
-          TextButton(onPressed: onRetry, child: Text(tr('Try again'))),
-      ],
-    ),
-  );
+  Widget _message(String message, {VoidCallback? onRetry}) => onRetry == null
+      ? EmptyStateWidget(icon: Icons.menu_book_outlined, message: message)
+      : EmptyStateWidget.failed(message: message, onRetry: onRetry);
 
   TextStyle get _eyebrow => TextStyle(
     color: _colors.primary,

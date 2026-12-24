@@ -12,6 +12,7 @@ import '../routes/app_routes.dart';
 import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
 import '../widgets/rich_content.dart';
+import '../widgets/empty_state_widget.dart';
 
 class TopicAccuracy {
   const TopicAccuracy(this.topic, this.course, this.accuracy, this.quizId);
@@ -79,7 +80,9 @@ class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
                         ),
                         const SizedBox(height: 14),
                         if (_controller.errorMessage != null)
-                          _empty(tr(_controller.errorMessage!))
+                          EmptyStateWidget.failed(
+                            message: tr(_controller.errorMessage!),
+                          )
                         else if (topics.isEmpty) ...[
                           _summary(0),
                           const SizedBox(height: 14),
@@ -356,15 +359,8 @@ class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
       ],
     ),
   );
-  Widget _empty(String text) => Container(
-    padding: const EdgeInsets.all(22),
-    decoration: _card(),
-    child: Text(
-      text,
-      textAlign: TextAlign.center,
-      style: TextStyle(color: _colors.secondaryText, fontSize: 12),
-    ),
-  );
+  Widget _empty(String text) =>
+      EmptyStateWidget(icon: Icons.insights_outlined, message: text);
   BoxDecoration _card() => BoxDecoration(
     color: _colors.surface,
     borderRadius: BorderRadius.circular(15),

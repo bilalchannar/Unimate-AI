@@ -22,6 +22,12 @@ import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
 import '../widgets/name_text.dart';
+import '../widgets/app_dialog.dart';
+import '../widgets/app_sheet.dart';
+import '../widgets/app_tile.dart';
+import '../widgets/icon_badge.dart';
+import '../widgets/empty_state_widget.dart';
+import '../widgets/custom_button.dart';
 
 class ResourcesScreen extends StatefulWidget {
   const ResourcesScreen({super.key, this.initial});
@@ -71,29 +77,10 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     }
     final selectedCourse =
         course ??
-        await showModalBottomSheet<CourseModel>(
-          context: context,
-          backgroundColor: _colors.surface,
-          builder: (context) => SafeArea(
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.all(20),
-              children: [
-                Text(
-                  tr('Choose a course'),
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 12),
-                ..._courses.courses.map(
-                  (item) => ListTile(
-                    title: Text(item.courseName),
-                    subtitle: Text(item.courseCode),
-                    onTap: () => Navigator.pop(context, item),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        await chooseCourse(
+          context,
+          _courses.courses,
+          title: tr('Choose a course'),
         );
     if (selectedCourse == null || !mounted) return;
     if (_uploading) return;
@@ -176,40 +163,25 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
   }
 
   Future<void> _resourceMenu(ResourceModel resource) async {
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: _colors.surface,
-      builder: (context) => SafeArea(
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.picture_as_pdf_outlined),
-              title: Text(tr('Open PDF')),
-              onTap: () => Navigator.pop(context, 'open'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.auto_awesome_outlined),
-              title: Text(tr('Generate AI summary')),
-              onTap: () => Navigator.pop(context, 'summary'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.notes_outlined),
-              title: Text(tr('Generate AI notes')),
-              onTap: () => Navigator.pop(context, 'notes'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.quiz_outlined),
-              title: Text(tr('Generate MCQs')),
-              onTap: () => Navigator.pop(context, 'mcq'),
-            ),
-            ListTile(
-              leading: Icon(Icons.delete_outline, color: _colors.error),
-              title: Text(tr('Delete resource')),
-              onTap: () => Navigator.pop(context, 'delete'),
-            ),
-          ],
-        ),
-      ),
+    final action = await showAppSheet<String>(
+      context,
+      title: resource.title,
+      subtitle: trJoin([resource.fileType, _formatSize(resource.fileSize)]),
+      children: (context) => [
+        for (final (value, icon, label) in [
+          ('open', Icons.picture_as_pdf_outlined, tr('Open PDF')),
+          ('summary', Icons.auto_awesome_outlined, tr('Generate AI summary')),
+          ('notes', Icons.notes_outlined, tr('Generate AI notes')),
+          ('mcq', Icons.quiz_outlined, tr('Generate MCQs')),
+          ('delete', Icons.delete_outline, tr('Delete resource')),
+        ])
+          AppTile(
+            icon: icon,
+            color: value == 'delete' ? _colors.error : null,
+            title: label,
+            onTap: () => Navigator.pop(context, value),
+          ),
+      ],
     );
     if (!mounted || action == null) return;
     if (action == 'open') return _open(resource);
@@ -220,28 +192,17 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
   }
 
   Future<void> _confirmDelete(ResourceModel resource) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(tr('Delete resource?')),
-        content: Text(
-          tr('“{title}” will be removed from this course.', {
-            'title': resource.title,
-          }),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(tr('Cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(tr('Delete')),
-          ),
-        ],
-      ),
+    final confirmed = await confirmAction(
+      context,
+      icon: Icons.delete_outline,
+      title: tr('Delete resource?'),
+      message: tr('“{title}” will be removed from this course.', {
+        'title': resource.title,
+      }),
+      action: tr('Delete'),
+      isDanger: true,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     final error = await _resources.delete(resource);
     if (!mounted) return;
     _notice(error ?? 'Resource deleted.', success: error == null);
@@ -288,31 +249,12 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                       style: _subtitle,
                     ),
                     const SizedBox(height: 10),
-                    SizedBox(
-                      height: 48,
-                      child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          gradient: AppColors.signatureGradient,
-                          borderRadius: BorderRadius.all(Radius.circular(12)),
-                        ),
-                        child: ElevatedButton.icon(
-                          onPressed: _uploading ? null : () => _pick(),
-                          icon: const Icon(Icons.upload_outlined),
-                          label: Text(
-                            _uploading
-                                ? tr('Uploading PDF...')
-                                : tr('Upload PDF'),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.transparent,
-                            foregroundColor: Colors.white,
-                            shadowColor: Colors.transparent,
-                            textStyle: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
+                    CustomButton(
+                      label: _uploading
+                          ? tr('Uploading PDF...')
+                          : tr('Upload PDF'),
+                      icon: Icons.upload_outlined,
+                      onPressed: _uploading ? null : () => _pick(),
                     ),
                     if (_uploading) ...[
                       const SizedBox(height: 8),
@@ -329,23 +271,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                           setState(() => _query = value.trim()),
                       decoration: InputDecoration(
                         hintText: tr('Search your resources'),
-                        prefixIcon: Icon(
-                          Icons.search,
-                          color: _colors.secondaryText,
-                        ),
-                        filled: true,
-                        fillColor: _colors.surface,
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: 13,
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: _colors.border),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: _colors.primary),
-                        ),
+                        prefixIcon: const Icon(Icons.search),
                       ),
                     ),
                     const SizedBox(height: 21),
@@ -469,19 +395,14 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                   ],
                 ),
               ),
-              PopupMenuButton<String>(
+              IconButton(
+                tooltip: tr('Resource options'),
+                onPressed: () => _resourceMenu(item),
                 icon: Icon(
                   Icons.more_vert,
                   color: _colors.secondaryText,
                   size: 19,
                 ),
-                onSelected: (_) => _resourceMenu(item),
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'menu',
-                    child: Text(tr('Resource options')),
-                  ),
-                ],
               ),
               Icon(Icons.chevron_right, color: _colors.hint),
             ],
@@ -574,29 +495,12 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     );
   }
 
-  Widget _emptySearch() => Container(
-    padding: const EdgeInsets.all(24),
-    decoration: _cardDecoration(_colors),
-    child: Text(
-      tr('No resources match your search.'),
-      textAlign: TextAlign.center,
-      style: TextStyle(color: _colors.secondaryText),
-    ),
+  Widget _emptySearch() => EmptyStateWidget(
+    icon: Icons.search_off_rounded,
+    message: tr('No resources match your search.'),
   );
-  Widget _error(String text) => Container(
-    padding: const EdgeInsets.all(18),
-    decoration: _cardDecoration(_colors),
-    child: Column(
-      children: [
-        Text(
-          text,
-          textAlign: TextAlign.center,
-          style: TextStyle(color: _colors.secondaryText),
-        ),
-        TextButton(onPressed: _load, child: Text(tr('Try again'))),
-      ],
-    ),
-  );
+  Widget _error(String text) =>
+      EmptyStateWidget.failed(message: text, onRetry: _load);
   String _formatSize(int bytes) => bytes < 1024 * 1024
       ? '${(bytes / 1024).ceil()} KB'
       : '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
@@ -634,9 +538,21 @@ class _PdfPreviewScreen extends StatelessWidget {
             '${AppRoutes.aiMaterialGenerator}?courseId=${Uri.encodeComponent(resource.courseId)}&resourceId=${Uri.encodeComponent(resource.resourceId)}&mode=$value',
           ),
           itemBuilder: (_) => [
-            PopupMenuItem(value: 'summary', child: Text(tr('AI summary'))),
-            PopupMenuItem(value: 'notes', child: Text(tr('AI notes'))),
-            PopupMenuItem(value: 'mcq', child: Text(tr('Generate MCQs'))),
+            for (final (value, icon, label) in [
+              ('summary', Icons.auto_awesome_outlined, tr('AI summary')),
+              ('notes', Icons.notes_outlined, tr('AI notes')),
+              ('mcq', Icons.quiz_outlined, tr('Generate MCQs')),
+            ])
+              PopupMenuItem(
+                value: value,
+                child: Row(
+                  children: [
+                    IconBadge(icon, size: 34),
+                    const SizedBox(width: 12),
+                    Flexible(child: Text(label)),
+                  ],
+                ),
+              ),
           ],
         ),
       ],

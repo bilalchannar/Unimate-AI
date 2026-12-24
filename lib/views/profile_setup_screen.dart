@@ -8,8 +8,9 @@ import 'package:go_router/go_router.dart';
 import '../controllers/auth_controller.dart';
 import '../models/student_model.dart';
 import '../routes/app_routes.dart';
-import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
+import '../widgets/app_dropdown.dart';
+import '../widgets/custom_button.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
   const ProfileSetupScreen({this.isEditing = false, super.key});
@@ -514,26 +515,13 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     required String? Function(T?) validator,
     required ValueChanged<T?> onChanged,
   }) {
-    return DropdownButtonFormField<T>(
+    return AppDropdown<T>(
       key: key,
-      initialValue: value,
-      isExpanded: true,
-      icon: Icon(Icons.keyboard_arrow_down, color: _colors.secondaryText),
+      value: value,
+      options: options,
+      textOf: (option) => trOption(option.toString()),
       validator: validator,
       decoration: _inputDecoration(hint),
-      dropdownColor: _colors.surface,
-      items: options
-          .map(
-            (option) => DropdownMenuItem<T>(
-              value: option,
-              child: Text(
-                trOption(option.toString()),
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 14),
-              ),
-            ),
-          )
-          .toList(),
       onChanged: onChanged,
     );
   }
@@ -554,66 +542,12 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   }
 
   InputDecoration _inputDecoration(String hint) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: TextStyle(color: _colors.hint, fontSize: 14),
-      filled: true,
-      fillColor: _colors.surface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: _colors.border),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: _colors.primary),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: _colors.error),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: _colors.error),
-      ),
-    );
+    return InputDecoration(hintText: hint);
   }
 
-  Widget _gradientButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 53,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: AppColors.signatureGradient,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: ElevatedButton(
-          onPressed: _saving ? null : _saveProfile,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.transparent,
-            disabledBackgroundColor: Colors.transparent,
-            shadowColor: Colors.transparent,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          child: _saving
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : Text(
-                  widget.isEditing ? tr('Save changes') : tr('Continue'),
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-        ),
-      ),
-    );
-  }
+  Widget _gradientButton() => CustomButton(
+    label: widget.isEditing ? tr('Save changes') : tr('Continue'),
+    isLoading: _saving,
+    onPressed: _saveProfile,
+  );
 }

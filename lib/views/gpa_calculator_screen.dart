@@ -15,6 +15,10 @@ import '../widgets/academic_header.dart';
 import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
 import '../widgets/name_text.dart';
+import '../widgets/app_dialog.dart';
+import '../widgets/app_sheet.dart';
+import '../widgets/controller_scope.dart';
+import '../widgets/empty_state_widget.dart';
 
 class GpaCalculatorScreen extends StatefulWidget {
   const GpaCalculatorScreen({super.key});
@@ -154,29 +158,10 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
       if (added == true) await _load();
       return;
     }
-    final course = await showModalBottomSheet<CourseModel>(
-      context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.all(18),
-          children: [
-            Text(
-              tr('Add a course to GPA'),
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 10),
-            ...excluded.map(
-              (item) => ListTile(
-                title: Text(item.courseName),
-                subtitle: Text(item.courseCode),
-                onTap: () => Navigator.pop(context, item),
-              ),
-            ),
-          ],
-        ),
-      ),
+    final course = await chooseCourse(
+      context,
+      excluded,
+      title: tr('Add a course to GPA'),
     );
     if (course == null) return;
     setState(() => _excluded.remove(course.courseId));
@@ -191,73 +176,68 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
     final form = GlobalKey<FormState>();
     final result = await showDialog<(double?, int)?>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(tr('Previous academic record')),
-        content: Form(
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          key: form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: cgpa,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+      builder: (context) => ControllerScope(
+        controllers: [cgpa, credits],
+        child: AppDialog(
+          icon: Icons.history_edu_rounded,
+          title: tr('Previous academic record'),
+          subtitle: tr('Used to work out your overall CGPA.'),
+          action: tr('Save'),
+          onAction: () {
+            if (form.currentState!.validate()) {
+              Navigator.pop(context, (
+                double.parse(cgpa.text),
+                int.parse(credits.text),
+              ));
+            }
+          },
+          child: Form(
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            key: form,
+            child: Column(
+              children: [
+                TextFormField(
+                  controller: cgpa,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: tr('Previous CGPA (0.00–4.00)'),
+                    prefixIcon: const Icon(Icons.grade_outlined, size: 20),
+                  ),
+                  validator: (value) {
+                    final number = double.tryParse(value ?? '');
+                    if (number == null ||
+                        !number.isFinite ||
+                        number < 0 ||
+                        number > 4) {
+                      return tr('Enter a value from 0 to 4.');
+                    }
+                    return null;
+                  },
                 ),
-                decoration: InputDecoration(
-                  labelText: tr('Previous CGPA (0.00–4.00)'),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: credits,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: tr('Completed credit hours'),
+                    prefixIcon: const Icon(Icons.schedule_outlined, size: 20),
+                  ),
+                  validator: (value) {
+                    final number = int.tryParse(value ?? '');
+                    if (number == null || number < 0 || number > 300) {
+                      return tr('Enter 0–300 hours.');
+                    }
+                    return null;
+                  },
                 ),
-                validator: (value) {
-                  final number = double.tryParse(value ?? '');
-                  if (number == null ||
-                      !number.isFinite ||
-                      number < 0 ||
-                      number > 4) {
-                    return tr('Enter a value from 0 to 4.');
-                  }
-                  return null;
-                },
-              ),
-              TextFormField(
-                controller: credits,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: tr('Completed credit hours'),
-                ),
-                validator: (value) {
-                  final number = int.tryParse(value ?? '');
-                  if (number == null || number < 0 || number > 300) {
-                    return tr('Enter 0–300 hours.');
-                  }
-                  return null;
-                },
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(tr('Cancel')),
-          ),
-          TextButton(
-            onPressed: () {
-              if (form.currentState!.validate()) {
-                Navigator.pop(context, (
-                  double.parse(cgpa.text),
-                  int.parse(credits.text),
-                ));
-              }
-            },
-            child: Text(tr('Save')),
-          ),
-        ],
       ),
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      cgpa.dispose();
-      credits.dispose();
-    });
     if (!mounted) return;
     if (result == null) return;
     setState(() {
@@ -291,15 +271,12 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                   )
                 : _error != null
                 ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(tr(_error!), textAlign: TextAlign.center),
-                        TextButton(
-                          onPressed: _load,
-                          child: Text(tr('Try again')),
-                        ),
-                      ],
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: EmptyStateWidget.failed(
+                        message: tr(_error!),
+                        onRetry: _load,
+                      ),
                     ),
                   )
                 : ListView(
@@ -493,6 +470,20 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
     ),
   );
 
+  /// The small box around a choice in the table.
+  Widget _cell({required double width, required Widget child}) => Container(
+    width: width,
+    height: 40,
+    alignment: Alignment.center,
+    padding: const EdgeInsetsDirectional.only(start: 9, end: 3),
+    decoration: BoxDecoration(
+      color: AppPalette.of(context).background,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: _colors.outlineVariant),
+    ),
+    child: child,
+  );
+
   Widget _courseList() {
     if (_entries.isEmpty) {
       return Container(
@@ -506,13 +497,14 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
       );
     }
     return Container(
-      padding: EdgeInsets.fromLTRB(10, 8, 10, 5),
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 10),
       decoration: _card,
       child: Column(
         children: [
           Row(
             children: [
               Expanded(child: Text(tr('Course'), style: _tableHeader)),
+              const SizedBox(width: 8),
               SizedBox(
                 width: 62,
                 child: Text(tr('Grade'), style: _tableHeader),
@@ -558,10 +550,18 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                         ],
                       ),
                     ),
-                    SizedBox(
+                    const SizedBox(width: 8),
+                    _cell(
                       width: 62,
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<String>(
+                          isDense: true,
+                          borderRadius: BorderRadius.circular(14),
+                          menuMaxHeight: 320,
+                          icon: const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 19,
+                          ),
                           value: entry.gradePoints == null ? null : entry.grade,
                           hint: Text('—', style: TextStyle(fontSize: 12)),
                           isExpanded: true,
@@ -569,7 +569,7 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                               .map(
                                 (grade) => DropdownMenuItem(
                                   value: grade,
-                                  child: Text(
+                                  child: NameText(
                                     grade,
                                     style: TextStyle(
                                       fontWeight: FontWeight.w600,
@@ -585,10 +585,17 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                       ),
                     ),
                     SizedBox(width: 6),
-                    SizedBox(
+                    _cell(
                       width: 54,
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<int>(
+                          isDense: true,
+                          borderRadius: BorderRadius.circular(14),
+                          menuMaxHeight: 320,
+                          icon: const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 19,
+                          ),
                           value: entry.creditHours.clamp(1, 6),
                           isExpanded: true,
                           items: List.generate(6, (index) => index + 1)
@@ -599,6 +606,7 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                                     '$hours',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w600,
+                                      fontSize: 13,
                                     ),
                                   ),
                                 ),
@@ -621,7 +629,8 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                     ),
                   ],
                 ),
-                Divider(height: 1),
+                if (entry.course != _entries.last.course)
+                  const Divider(height: 13),
               ],
             ),
           ),

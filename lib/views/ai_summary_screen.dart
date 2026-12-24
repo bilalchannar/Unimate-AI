@@ -8,10 +8,13 @@ import 'package:go_router/go_router.dart';
 import '../controllers/ai_material_controller.dart';
 import '../models/ai_material_model.dart';
 import '../routes/app_routes.dart';
-import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
 import '../widgets/rich_content.dart';
+import '../widgets/app_sheet.dart';
+import '../widgets/app_tile.dart';
+import '../widgets/custom_button.dart';
+import '../widgets/icon_badge.dart';
 
 class AiSummaryScreen extends StatefulWidget {
   const AiSummaryScreen({required this.session, super.key});
@@ -37,20 +40,30 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
         backgroundColor: _colors.background,
         body: BrandedArea(
           child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextButton(
-                  onPressed: () => context.go(
-                    '${AppRoutes.aiMaterialGenerator}?mode=summary',
-                  ),
-                  child: Text(tr('Select a PDF to generate a summary')),
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 360),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const IconBadge(Icons.article_outlined, size: 84),
+                    const SizedBox(height: 24),
+                    CustomButton(
+                      label: tr('Select a PDF to generate a summary'),
+                      onPressed: () => context.go(
+                        '${AppRoutes.aiMaterialGenerator}?mode=summary',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    CustomButton(
+                      label: tr('Open saved notes and summaries'),
+                      isOutlined: true,
+                      onPressed: () => context.go(AppRoutes.savedMaterials),
+                    ),
+                  ],
                 ),
-                TextButton(
-                  onPressed: () => context.go(AppRoutes.savedMaterials),
-                  child: Text(tr('Open saved notes and summaries')),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -156,30 +169,22 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(
+                      child: CustomButton(
+                        label: tr('Generate Notes'),
+                        isOutlined: true,
                         onPressed: _working ? null : _generateNotes,
-                        style: _actionStyle(),
-                        child: Text(tr('Generate Notes')),
                       ),
                     ),
                     const SizedBox(width: 9),
                     Expanded(
-                      child: ElevatedButton(
+                      child: CustomButton(
+                        label: tr('Generate MCQs'),
                         onPressed: _working
                             ? null
                             : () => context.push(
                                 AppRoutes.aiMaterialGenerator,
                                 extra: session,
                               ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size.fromHeight(48),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: Text(tr('Generate MCQs')),
                       ),
                     ),
                   ],
@@ -368,41 +373,28 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
     }
   }
 
-  Future<void> _showOptions() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: _colors.surface,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: Icon(
-                _saved ? Icons.bookmark : Icons.bookmark_outline,
-                color: _colors.primary,
-              ),
-              title: Text(_saved ? tr('Saved summary') : tr('Save summary')),
-              onTap: () async {
-                Navigator.pop(sheetContext);
-                await _saveSummary();
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.refresh, color: _colors.primary),
-              title: Text(tr('Regenerate summary')),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                context.go(
-                  AppRoutes.aiMaterialGenerator,
-                  extra: widget.session,
-                );
-              },
-            ),
-          ],
-        ),
+  Future<void> _showOptions() => showAppSheet<void>(
+    context,
+    title: tr('Summary options'),
+    children: (sheetContext) => [
+      AppTile(
+        icon: _saved ? Icons.bookmark : Icons.bookmark_outline,
+        title: _saved ? tr('Saved summary') : tr('Save summary'),
+        onTap: () {
+          Navigator.pop(sheetContext);
+          _saveSummary();
+        },
       ),
-    );
-  }
+      AppTile(
+        icon: Icons.refresh,
+        title: tr('Regenerate summary'),
+        onTap: () {
+          Navigator.pop(sheetContext);
+          context.go(AppRoutes.aiMaterialGenerator, extra: widget.session);
+        },
+      ),
+    ],
+  );
 
   Future<void> _saveSummary() async {
     if (_saved) return;
@@ -424,13 +416,6 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
 
   void _notice(String text, {bool success = false}) =>
       showNotice(context, text, success: success);
-  ButtonStyle _actionStyle() => OutlinedButton.styleFrom(
-    minimumSize: const Size.fromHeight(48),
-    foregroundColor: _colors.primary,
-    side: BorderSide(color: _colors.border),
-    backgroundColor: _colors.surface,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-  );
   BoxDecoration _card() => BoxDecoration(
     color: _colors.surface,
     borderRadius: BorderRadius.circular(16),

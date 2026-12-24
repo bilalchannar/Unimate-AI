@@ -14,6 +14,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
 import '../widgets/rich_content.dart';
+import '../widgets/custom_button.dart';
 
 class QuizResultsScreen extends StatefulWidget {
   const QuizResultsScreen({required this.attemptId, super.key});
@@ -149,26 +150,9 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                         const SizedBox(height: 9),
                         _mistakes(attempt),
                         const SizedBox(height: 11),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: AppColors.signatureGradient,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: ElevatedButton(
-                            onPressed: () => context.go(AppRoutes.weakTopics),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.transparent,
-                              shadowColor: Colors.transparent,
-                              minimumSize: const Size.fromHeight(48),
-                            ),
-                            child: Text(
-                              tr('Review weak topics'),
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
+                        CustomButton(
+                          label: tr('Review weak topics'),
+                          onPressed: () => context.go(AppRoutes.weakTopics),
                         ),
                       ],
                     ),

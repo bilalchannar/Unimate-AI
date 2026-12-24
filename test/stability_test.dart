@@ -7,6 +7,7 @@ import 'package:unimate_ai/models/attendance_model.dart';
 import 'package:unimate_ai/services/study_plan_service.dart';
 import 'package:unimate_ai/views/quiz_screen.dart';
 import 'package:unimate_ai/views/settings_screen.dart';
+import 'package:unimate_ai/widgets/app_dialog.dart';
 import 'package:unimate_ai/widgets/main_bottom_navigation.dart';
 
 void main() {
@@ -99,6 +100,8 @@ void main() {
         );
       }
       for (var i = 0; i < 2; i++) {
+        await tester.ensureVisible(find.byType(Switch).at(i));
+        await tester.pumpAndSettle();
         await tester.tap(find.byType(Switch).at(i));
         await tester.pumpAndSettle();
       }
@@ -125,10 +128,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Log out'));
       await tester.pumpAndSettle();
+      expect(find.byType(QuestionDialog), findsOneWidget);
       // The screen now speaks the language that was just chosen.
       await tester.tap(find.text('Cancel karein'));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(QuestionDialog), findsNothing);
       expect(find.byType(SettingsScreen), findsOneWidget);
       expect(find.text('Log out'), findsOneWidget);
     },

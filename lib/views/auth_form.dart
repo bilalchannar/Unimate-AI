@@ -12,6 +12,10 @@ import '../controllers/auth_controller.dart';
 import '../routes/app_routes.dart';
 import '../widgets/auth_header.dart';
 import 'draft.dart' if (dart.library.js_interop) 'draft_web.dart';
+import '../widgets/app_dialog.dart';
+import '../widgets/app_dropdown.dart';
+import '../widgets/icon_badge.dart';
+import '../theme/app_palette.dart';
 
 class AuthForm extends StatefulWidget {
   const AuthForm(this.signup, {super.key});
@@ -246,10 +250,14 @@ class _AuthFormState extends State<AuthForm> {
             }
           }
 
-          return AlertDialog(
-            scrollable: true,
-            title: Text(tr('Reset password')),
-            content: TextFormField(
+          return AppDialog(
+            icon: Icons.lock_reset_rounded,
+            title: tr('Reset password'),
+            subtitle: tr('We will email you a link to set a new password.'),
+            action: tr('Send email'),
+            busy: sending,
+            onAction: send,
+            child: TextFormField(
               initialValue: email,
               maxLength: 254,
               enabled: !sending,
@@ -261,21 +269,12 @@ class _AuthFormState extends State<AuthForm> {
               onFieldSubmitted: (_) => send(),
               decoration: InputDecoration(
                 labelText: tr('Email address'),
+                prefixIcon: const Icon(Icons.mail_outline, size: 20),
                 errorText: error == null ? null : shown(error!),
                 errorMaxLines: 6,
                 counterText: '',
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(tr('Cancel')),
-              ),
-              TextButton(
-                onPressed: sending ? null : send,
-                child: Text(sending ? tr('Sending…') : tr('Send email')),
-              ),
-            ],
           );
         },
       ),
@@ -287,10 +286,11 @@ class _AuthFormState extends State<AuthForm> {
     return TextButton(
       onPressed: () => showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          scrollable: true,
-          title: Text(title),
-          content: SelectableText(
+        builder: (_) => AppDialog(
+          icon: privacy ? Icons.shield_outlined : Icons.gavel_rounded,
+          title: title,
+          cancel: tr('Close'),
+          child: SelectableText(
             privacy
                 ? tr(
                     'UniMate uses Supabase to authenticate you and store your profile, course records and uploaded materials. Google sign-in shares account details such as your name and email.\n\nStudy prompts and selected content may be sent to the AI provider to generate answers. Avoid sensitive personal information. Your session stays on this device until you sign out or it expires.\n\nYou can edit your profile in the app. Contact the project administrator for access or deletion requests.',
@@ -298,13 +298,8 @@ class _AuthFormState extends State<AuthForm> {
                 : tr(
                     'Use your own account and protect your credentials. Upload only materials you have permission to use. Do not attempt to access another student’s records or disrupt the service.\n\nFollow your university’s academic integrity rules. Check AI answers, grade estimates and deadlines against official sources before relying on them.\n\nKeep backups of important files. You may stop using UniMate at any time.',
                   ),
+            style: const TextStyle(fontSize: 14, height: 1.6),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(tr('Close')),
-            ),
-          ],
         ),
       ),
       child: Text(title),
@@ -369,20 +364,9 @@ class _AuthFormState extends State<AuthForm> {
                   Icons.account_balance_outlined,
                 ][i],
               ),
-              filled: true,
-              fillColor: Theme.of(context).colorScheme.surface,
               hintText: hint,
               counterText: '',
               floatingLabelBehavior: FloatingLabelBehavior.always,
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
               suffixIcon: secret
                   ? IconButton(
                       tooltip: hidden[i - 2]
@@ -404,6 +388,35 @@ class _AuthFormState extends State<AuthForm> {
     );
   }
 
+  Widget _messageBox(String message) {
+    final colors = AppPalette.of(context);
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(11, 10, 3, 10),
+      decoration: BoxDecoration(
+        color: colors.tint,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colors.tintBorder),
+      ),
+      child: Row(
+        children: [
+          const IconBadge(Icons.info_outline_rounded, size: 34),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Text(
+              shown(message),
+              style: TextStyle(color: colors.text, fontSize: 13.5, height: 1.4),
+            ),
+          ),
+          IconButton(
+            tooltip: tr('Dismiss'),
+            onPressed: () => setState(() => this.message = null),
+            icon: Icon(Icons.close, size: 19, color: colors.secondaryText),
+          ),
+        ],
+      ),
+    );
+  }
+
   TextStyle? themeLabel(BuildContext context) =>
       Theme.of(context).textTheme.labelLarge
           ?.copyWith(fontWeight: FontWeight.w600);
@@ -414,17 +427,11 @@ class _AuthFormState extends State<AuthForm> {
     ValueChanged<String?> change,
   ) => Padding(
     padding: const EdgeInsets.only(bottom: 16),
-    child: DropdownButtonFormField<String>(
-      isExpanded: true,
-      initialValue: selected,
+    child: AppDropdown<String>(
+      value: selected,
+      options: options,
+      textOf: trOption,
       decoration: InputDecoration(labelText: '$label *'),
-      items: [
-        for (final v in options)
-          DropdownMenuItem(
-            value: v,
-            child: Text(trOption(v), overflow: TextOverflow.ellipsis),
-          ),
-      ],
       onChanged: change,
       validator: (v) =>
           v == null ? tr('Select {field}.', {'field': label}) : null,
@@ -583,22 +590,7 @@ class _AuthFormState extends State<AuthForm> {
                           if (message != null)
                             Semantics(
                               liveRegion: true,
-                              child: Container(
-                                color:
-                                    theme.colorScheme.surfaceContainerHighest,
-                                padding: const EdgeInsets.all(8),
-                                child: Row(
-                                  children: [
-                                    Expanded(child: Text(shown(message!))),
-                                    IconButton(
-                                      tooltip: tr('Dismiss'),
-                                      onPressed: () =>
-                                          setState(() => message = null),
-                                      icon: const Icon(Icons.close),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                              child: _messageBox(message!),
                             ),
                           if (pending != null && !limited)
                             TextButton(

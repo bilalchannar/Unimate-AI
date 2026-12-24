@@ -13,6 +13,9 @@ import '../services/reminders.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
+import '../widgets/app_dialog.dart';
+import '../widgets/app_tile.dart';
+import '../widgets/empty_state_widget.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -68,25 +71,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
             : tr('No pending deadlines.'),
       );
     }
-    return Container(
-      decoration: _cardDecoration(),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Column(
-          children: [
-            for (final t in items.take(3))
-              ListTile(
-                title: Text(t.title),
-                subtitle: Text(
-                  trJoin([t.courseCode, trDate('MMM d, h:mm a', t.dueDate)]),
-                ),
-                onTap: () => context.go(
-                  classes ? AppRoutes.classTimetable : AppRoutes.planner,
-                ),
-              ),
-          ],
-        ),
-      ),
+    return Column(
+      children: [
+        for (final task in items.take(3))
+          AppTile(
+            icon: _typeIcon(task.taskType),
+            color: !classes && task.dueDate.isBefore(DateTime.now())
+                ? AppPalette.of(context).error
+                : null,
+            title: task.title,
+            isName: true,
+            subtitle: trJoin([
+              task.courseCode,
+              trDate('MMM d, h:mm a', task.dueDate),
+            ]),
+            onTap: () => context.go(
+              classes ? AppRoutes.classTimetable : AppRoutes.planner,
+            ),
+          ),
+      ],
     );
   }
 
@@ -98,47 +101,53 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ]..sort((a, b) => a.dueDate.compareTo(b.dueDate));
     showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        icon: Icon(Icons.notifications_none, color: _colors.primary),
-        title: Text(tr('Notifications')),
-        content: SizedBox(
-          width: 360,
-          child: SingleChildScrollView(
-            child: upcoming.isEmpty
-                ? Text(tr('No pending deadlines.'))
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final task in upcoming.take(20))
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(task.title),
-                          subtitle: Text(
-                            '${deadlineTitle(task.taskType, task.dueDate.difference(now))}\n'
-                            '${trDate('EEE, MMM d, h:mm a', task.dueDate)}',
-                          ),
-                        ),
-                    ],
-                  ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(tr('Close')),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              context.push(AppRoutes.settings);
-            },
-            child: Text(tr('Reminder settings')),
-          ),
-        ],
+      builder: (dialogContext) => AppDialog(
+        icon: Icons.notifications_none_rounded,
+        title: tr('Notifications'),
+        subtitle: upcoming.isEmpty
+            ? null
+            : trCount(
+                upcoming.length,
+                '{n} deadline ahead',
+                '{n} deadlines ahead',
+              ),
+        cancel: tr('Close'),
+        action: tr('Reminder settings'),
+        onAction: () {
+          Navigator.pop(dialogContext);
+          context.push(AppRoutes.settings);
+        },
+        child: upcoming.isEmpty
+            ? EmptyStateWidget(
+                icon: Icons.notifications_off_outlined,
+                message: tr('No pending deadlines.'),
+              )
+            : Column(
+                children: [
+                  for (final task in upcoming.take(20))
+                    AppTile(
+                      icon: _typeIcon(task.taskType),
+                      color: task.dueDate.difference(now).inHours < 24
+                          ? AppPalette.of(context).error
+                          : null,
+                      title: task.title,
+                      isName: true,
+                      subtitle:
+                          '${deadlineTitle(task.taskType, task.dueDate.difference(now))}\n'
+                          '${trDate('EEE, MMM d, h:mm a', task.dueDate)}',
+                    ),
+                ],
+              ),
       ),
     );
   }
+
+  IconData _typeIcon(String type) => switch (type) {
+    'Class' => Icons.menu_book_outlined,
+    'Exam' => Icons.school_outlined,
+    'Quiz' => Icons.quiz_outlined,
+    _ => Icons.assignment_outlined,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -542,38 +551,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _errorState() {
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.cloud_off_outlined,
-              color: _colors.onSurfaceVariant,
-              size: 38,
-            ),
-            SizedBox(height: 12),
-            Text(
-              tr(_controller.errorMessage!),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: _colors.onSurface),
-            ),
-            SizedBox(height: 12),
-            TextButton.icon(
-              onPressed: () {
-                setState(() => _controller.isLoading = true);
-                _loadDashboard();
-              },
-              icon: Icon(Icons.refresh),
-              label: Text(tr('Try again')),
-            ),
-          ],
-        ),
+  Widget _errorState() => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: EmptyStateWidget.failed(
+        message: tr(_controller.errorMessage!),
+        onRetry: () {
+          setState(() => _controller.isLoading = true);
+          _loadDashboard();
+        },
       ),
-    );
-  }
+    ),
+  );
 
   BoxDecoration _cardDecoration() {
     return BoxDecoration(

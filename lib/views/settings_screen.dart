@@ -10,9 +10,11 @@ import '../controllers/auth_controller.dart';
 import '../models/student_model.dart';
 import '../routes/app_routes.dart';
 import '../services/app_preferences.dart';
-import '../theme/app_colors.dart';
 import '../widgets/academic_header.dart';
 import '../widgets/main_bottom_navigation.dart';
+import '../widgets/app_dialog.dart';
+import '../widgets/app_sheet.dart';
+import '../widgets/app_tile.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -93,26 +95,15 @@ class _SettingsScreenState extends State<SettingsScreen>
   }
 
   Future<void> _logout() async {
-    final approved = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(tr('Log out?')),
-        content: Text(
-          tr('You will need to sign in again to access your account.'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(tr('Cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(tr('Log out')),
-          ),
-        ],
-      ),
+    final approved = await confirmAction(
+      context,
+      icon: Icons.logout_rounded,
+      title: tr('Log out?'),
+      message: tr('You will need to sign in again to access your account.'),
+      action: tr('Log out'),
+      isDanger: true,
     );
-    if (approved != true || !mounted) return;
+    if (!approved || !mounted) return;
     setState(() => _loggingOut = true);
     try {
       await _auth.signOut();
@@ -129,31 +120,25 @@ class _SettingsScreenState extends State<SettingsScreen>
   }
 
   Future<void> _chooseLanguage() async {
-    final chosen = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: EdgeInsets.all(18),
-              child: Text(
-                tr('App language'),
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-              ),
-            ),
-            for (final language in ['English', 'Urdu', 'Roman Urdu'])
-              ListTile(
-                title: Text(language == 'Urdu' ? 'اردو' : language),
-                trailing: AppPreferences.instance.language == language
-                    ? const Icon(Icons.check, color: AppColors.primary)
-                    : null,
-                onTap: () => Navigator.pop(context, language),
-              ),
-            const SizedBox(height: 12),
-          ],
-        ),
-      ),
+    final chosen = await showAppSheet<String>(
+      context,
+      title: tr('App language'),
+      subtitle: tr('Changes every screen and reminder.'),
+      children: (context) => [
+        for (final (language, name, hint) in [
+          ('English', 'English', 'English'),
+          ('Urdu', 'اردو', 'Urdu'),
+          ('Roman Urdu', 'Roman Urdu', 'Urdu in English letters'),
+        ])
+          AppTile(
+            icon: Icons.translate_rounded,
+            title: name,
+            subtitle: hint == name ? null : hint,
+            selected: AppPreferences.instance.language == language,
+            trailing: const SizedBox.shrink(),
+            onTap: () => Navigator.pop(context, language),
+          ),
+      ],
     );
     if (chosen != null) {
       await _saveSetting(AppPreferences.instance.setLanguage(chosen));
@@ -183,11 +168,12 @@ class _SettingsScreenState extends State<SettingsScreen>
                     style: _subtitle,
                   ),
                   SizedBox(height: 18),
-                  ListTile(
-                    leading: const Icon(Icons.lock_outline),
-                    title: Text(tr('Change password')),
+                  _row(
+                    Icons.lock_outline,
+                    tr('Change password'),
                     onTap: () => context.push(AppRoutes.resetPassword),
                   ),
+                  SizedBox(height: 18),
                   Text(tr('Appearance'), style: _section),
                   SizedBox(height: 8),
                   Container(
@@ -277,48 +263,13 @@ class _SettingsScreenState extends State<SettingsScreen>
                   SizedBox(height: 18),
                   Text(tr('Language'), style: _section),
                   SizedBox(height: 8),
-                  Material(
-                    color: _colors.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      onTap: _chooseLanguage,
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 13,
-                          vertical: 14,
-                        ),
-                        decoration: _card,
-                        child: Row(
-                          children: [
-                            Icon(Icons.language, color: _colors.primary),
-                            SizedBox(width: 11),
-                            Expanded(
-                              child: Text(
-                                tr('App language'),
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              AppPreferences.instance.language == 'Urdu'
-                                  ? 'اردو'
-                                  : AppPreferences.instance.language,
-                              style: TextStyle(
-                                color: _colors.onSurfaceVariant,
-                                fontSize: 12,
-                              ),
-                            ),
-                            Icon(
-                              Icons.chevron_right,
-                              color: _colors.onSurfaceVariant,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  _row(
+                    Icons.language,
+                    tr('App language'),
+                    value: AppPreferences.instance.language == 'Urdu'
+                        ? 'اردو'
+                        : AppPreferences.instance.language,
+                    onTap: _chooseLanguage,
                   ),
                   SizedBox(height: 15),
                   SizedBox(
@@ -401,6 +352,45 @@ class _SettingsScreenState extends State<SettingsScreen>
       ),
     );
   }
+
+  Widget _row(
+    IconData icon,
+    String title, {
+    String? value,
+    required VoidCallback onTap,
+  }) => Material(
+    color: _colors.surface,
+    borderRadius: BorderRadius.circular(14),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 13, vertical: 14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: _colors.outlineVariant),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: _colors.primary),
+            SizedBox(width: 11),
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+            ),
+            if (value != null)
+              Text(
+                value,
+                style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 12),
+              ),
+            Icon(Icons.chevron_right, color: _colors.onSurfaceVariant),
+          ],
+        ),
+      ),
+    ),
+  );
 
   Widget _themeOption(ThemeMode mode, IconData icon, String title) {
     final selected = AppPreferences.instance.themeMode == mode;

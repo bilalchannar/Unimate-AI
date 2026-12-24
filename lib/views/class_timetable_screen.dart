@@ -13,6 +13,11 @@ import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
 import '../widgets/name_text.dart';
+import '../widgets/app_dialog.dart';
+import '../widgets/app_dropdown.dart';
+import '../widgets/app_pickers.dart';
+import '../widgets/custom_button.dart';
+import '../widgets/empty_state_widget.dart';
 
 class ClassTimetableScreen extends StatefulWidget {
   const ClassTimetableScreen({super.key});
@@ -79,29 +84,45 @@ class _ClassTimetableScreenState extends State<ClassTimetableScreen> {
     final weekly = lesson.repeatsWeekly;
     final everyWeek = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          tr('Remove {title} at {time}?', {
-            'title': lesson.title,
-            'time': trTime(lesson.dueDate),
-          }),
+      builder: (context) => QuestionDialog(
+        icon: Icons.event_busy_outlined,
+        title: tr('Remove {title} at {time}?', {
+          'title': lesson.title,
+          'time': trTime(lesson.dueDate),
+        }),
+        message: tr(
+          weekly
+              ? 'This class repeats every week.'
+              : 'It will be removed from your timetable.',
         ),
-        content: weekly ? Text(tr('This class repeats every week.')) : null,
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(tr('Cancel')),
-          ),
-          if (weekly)
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(tr('Only this day')),
+        isDanger: true,
+        buttons: Column(
+          children: [
+            CustomButton(
+              label: tr(weekly ? 'Every week' : 'Remove'),
+              height: 48,
+              isDanger: true,
+              onPressed: () => Navigator.pop(context, true),
             ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr(weekly ? 'Every week' : 'Remove')),
-          ),
-        ],
+            const SizedBox(height: 9),
+            if (weekly) ...[
+              CustomButton(
+                label: tr('Only this day'),
+                height: 48,
+                isOutlined: true,
+                isDanger: true,
+                onPressed: () => Navigator.pop(context, false),
+              ),
+              const SizedBox(height: 9),
+            ],
+            CustomButton(
+              label: tr('Cancel'),
+              height: 48,
+              isOutlined: true,
+              onPressed: () => Navigator.pop(context),
+            ),
+          ],
+        ),
       ),
     );
     if (everyWeek == null) return;
@@ -287,49 +308,23 @@ class _ClassTimetableScreenState extends State<ClassTimetableScreen> {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 10),
                       if (error != null)
-                        TextButton(onPressed: refresh, child: Text(error!))
+                        EmptyStateWidget.failed(
+                          message: error!,
+                          onRetry: refresh,
+                        )
                       else if (today.isEmpty)
-                        Padding(
-                          padding: EdgeInsets.all(18),
-                          child: Text(tr('No classes scheduled for this day.')),
+                        EmptyStateWidget(
+                          icon: Icons.event_available_outlined,
+                          message: tr('No classes scheduled for this day.'),
                         ),
-                      for (final t in today)
-                        Container(
-                          decoration: _cardDecoration(),
-                          margin: const EdgeInsets.symmetric(vertical: 6),
-                          child: Material(
-                            type: MaterialType.transparency,
-                            child: ListTile(
-                              leading: IconButton(
-                                tooltip: tr('Edit class'),
-                                onPressed: () => add(t),
-                                icon: const Icon(Icons.edit_outlined),
-                              ),
-                              title: Text(t.title),
-                              subtitle: Text(
-                                [
-                                  trJoin([
-                                    t.courseCode,
-                                    trTime(t.dueDate),
-                                    tr('60 min'),
-                                  ]),
-                                  if (t.repeatsWeekly) tr('Every week'),
-                                  if (t.description.isNotEmpty) t.description,
-                                ].join('\n'),
-                              ),
-                              trailing: IconButton(
-                                tooltip: tr('Delete class'),
-                                onPressed: () => remove(t),
-                                icon: const Icon(Icons.delete_outline),
-                              ),
-                            ),
-                          ),
-                        ),
-                      OutlinedButton.icon(
+                      for (final lesson in today) _classCard(lesson),
+                      const SizedBox(height: 14),
+                      CustomButton(
+                        label: tr('Schedule class'),
+                        icon: Icons.add,
                         onPressed: () => add(),
-                        icon: const Icon(Icons.add),
-                        label: Text(tr('Schedule class')),
                       ),
                     ],
                   ),
@@ -343,25 +338,116 @@ class _ClassTimetableScreenState extends State<ClassTimetableScreen> {
     );
   }
 
-  Future<void> _chooseDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2035),
-      builder: (context, child) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: Theme.of(context).colorScheme
-              .copyWith(primary: _colors.primary),
+  Widget _classCard(PlannerTaskModel lesson) => Container(
+    decoration: _cardDecoration(),
+    margin: const EdgeInsets.symmetric(vertical: 5),
+    padding: const EdgeInsetsDirectional.fromSTEB(11, 11, 4, 11),
+    child: Row(
+      children: [
+        Container(
+          width: 74,
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 5),
+          decoration: BoxDecoration(
+            color: _colors.tint,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            children: [
+              FittedBox(
+                child: Text(
+                  trTime(lesson.dueDate),
+                  style: TextStyle(
+                    color: _colors.primary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                tr('60 min'),
+                style: TextStyle(color: _colors.secondaryText, fontSize: 11),
+              ),
+            ],
+          ),
         ),
-        child: child!,
-      ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              NameText(
+                lesson.title,
+                maxLines: 3,
+                style: TextStyle(
+                  color: _colors.text,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                trJoin([
+                  lesson.courseCode,
+                  if (lesson.description.isNotEmpty) lesson.description,
+                ]),
+                style: TextStyle(color: _colors.secondaryText, fontSize: 12),
+              ),
+              if (lesson.repeatsWeekly)
+                Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.repeat_rounded,
+                        color: _colors.primary,
+                        size: 13,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          tr('Every week'),
+                          style: TextStyle(
+                            color: _colors.primary,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: tr('Edit class'),
+          visualDensity: VisualDensity.compact,
+          onPressed: () => add(lesson),
+          icon: Icon(
+            Icons.edit_outlined,
+            size: 20,
+            color: _colors.secondaryText,
+          ),
+        ),
+        IconButton(
+          tooltip: tr('Delete class'),
+          visualDensity: VisualDensity.compact,
+          onPressed: () => remove(lesson),
+          icon: Icon(Icons.delete_outline, size: 20, color: _colors.error),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _chooseDate() async {
+    final picked = await pickDate(
+      context,
+      initial: _selectedDate,
+      first: DateTime(2020),
+      last: DateTime(2035),
     );
-    if (picked != null) {
-      setState(
-        () => _selectedDate = DateTime(picked.year, picked.month, picked.day),
-      );
-    }
+    if (picked != null) setState(() => _selectedDate = picked);
   }
 
   BoxDecoration _cardDecoration() => BoxDecoration(
@@ -408,10 +494,16 @@ class _ClassFormState extends State<_ClassForm> {
   }
 
   Future<void> _pickTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: _time,
-      helpText: tr('Class start · 60 minutes'),
+    final picked = await pickTime(
+      context,
+      initial: _time,
+      subtitle: tr('Class start · 60 minutes'),
+      suggestions: const [
+        TimeOfDay(hour: 8, minute: 0),
+        TimeOfDay(hour: 9, minute: 30),
+        TimeOfDay(hour: 11, minute: 0),
+        TimeOfDay(hour: 14, minute: 0),
+      ],
     );
     if (picked != null) setState(() => _time = picked);
   }
@@ -435,66 +527,78 @@ class _ClassFormState extends State<_ClassForm> {
   );
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(tr(widget.editing == null ? 'Schedule class' : 'Edit class')),
-    scrollable: true,
-    content: SizedBox(
-      width: 360,
+  Widget build(BuildContext context) {
+    final colors = AppPalette.of(context);
+    return AppDialog(
+      icon: Icons.school_outlined,
+      title: tr(widget.editing == null ? 'Schedule class' : 'Edit class'),
+      subtitle: trDate('EEEE, MMMM d', widget.day),
+      action: tr('Save'),
+      onAction: _save,
       child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: 6),
-          DropdownButtonFormField<CourseModel>(
-            initialValue: _course,
-            isExpanded: true,
-            decoration: InputDecoration(labelText: tr('Course')),
-            items: [
-              for (final course in widget.courses)
-                DropdownMenuItem(
-                  value: course,
-                  child: NameText(
-                    '${course.courseName} · ${course.courseCode}',
-                  ),
-                ),
-            ],
+          AppDropdown<CourseModel>(
+            value: _course,
+            options: widget.courses,
+            textOf: (course) => '${course.courseName} · ${course.courseCode}',
+            decoration: InputDecoration(
+              labelText: tr('Course'),
+              prefixIcon: const Icon(Icons.menu_book_outlined, size: 19),
+            ),
             onChanged: (value) => setState(() => _course = value ?? _course),
           ),
-          const SizedBox(height: 8),
-          TextButton.icon(
-            onPressed: _pickTime,
-            icon: const Icon(Icons.schedule_outlined),
-            label: Text(
-              tr('{day} at {time}', {
-                'day': trDate(_weekly ? 'EEEE' : 'EEEE, MMM d', widget.day),
-                'time': trTime(_start),
-              }),
+          const SizedBox(height: 14),
+          PickerField(
+            icon: Icons.schedule_outlined,
+            label: tr('Starts at'),
+            value: tr('{day} at {time}', {
+              'day': trDate(_weekly ? 'EEEE' : 'EEEE, MMM d', widget.day),
+              'time': trTime(_start),
+            }),
+            onTap: _pickTime,
+          ),
+          const SizedBox(height: 14),
+          Material(
+            color: _weekly ? colors.tint : colors.background,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(
+                color: _weekly ? colors.tintBorder : colors.border,
+              ),
+            ),
+            child: SwitchListTile(
+              contentPadding: const EdgeInsetsDirectional.only(
+                start: 14,
+                end: 8,
+              ),
+              secondary: Icon(Icons.repeat_rounded, color: colors.primary),
+              title: Text(
+                tr('Repeat every week'),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              value: _weekly,
+              onChanged: (value) => setState(() => _weekly = value),
             ),
           ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(tr('Repeat every week')),
-            value: _weekly,
-            onChanged: (value) => setState(() => _weekly = value),
-          ),
           if (widget.editing?.repeatsWeekly ?? false)
-            Text(
-              tr(
-                _weekly
-                    ? 'Changes apply to every week.'
-                    : 'Only this day stays. The other weeks are removed.',
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                tr(
+                  _weekly
+                      ? 'Changes apply to every week.'
+                      : 'Only this day stays. The other weeks are removed.',
+                ),
+                style: TextStyle(color: colors.secondaryText, fontSize: 12.5),
               ),
-              style: Theme.of(context).textTheme.bodySmall,
             ),
         ],
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(tr('Cancel')),
-      ),
-      FilledButton(onPressed: _save, child: Text(tr('Save'))),
-    ],
-  );
+    );
+  }
 }

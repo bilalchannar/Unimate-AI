@@ -12,6 +12,8 @@ import '../controllers/courses_controller.dart';
 import '../models/course_model.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
+import '../widgets/app_dropdown.dart';
+import '../widgets/custom_button.dart';
 
 class AddCourseScreen extends StatefulWidget {
   const AddCourseScreen({super.key});
@@ -199,24 +201,13 @@ class _AddCourseScreenState extends State<AddCourseScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 _label(tr('Credit hours')),
-                                DropdownButtonFormField<int>(
-                                  initialValue: _creditHours,
-                                  decoration: _inputDecoration(),
-                                  hint: Text(
-                                    tr('Select'),
-                                    style: TextStyle(
-                                      color: _colors.hint,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  items: List.generate(
-                                    6,
-                                    (i) => DropdownMenuItem(
-                                      value: i + 1,
-                                      child: Text(
-                                        '${i + 1} ${i == 0 ? 'hour' : 'hours'}',
-                                      ),
-                                    ),
+                                AppDropdown<int>(
+                                  value: _creditHours,
+                                  options: const [1, 2, 3, 4, 5, 6],
+                                  textOf: (hours) =>
+                                      trCount(hours, '{n} hour', '{n} hours'),
+                                  decoration: _inputDecoration(
+                                    hint: tr('Select'),
                                   ),
                                   onChanged: (value) =>
                                       setState(() => _creditHours = value),
@@ -323,42 +314,10 @@ class _AddCourseScreenState extends State<AddCourseScreen> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 0, 24, 18),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: AppColors.signatureGradient,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: ElevatedButton(
-                        onPressed: _saving ? null : _save,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.transparent,
-                          shadowColor: Colors.transparent,
-                          disabledBackgroundColor: Colors.transparent,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: _saving
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : Text(
-                                tr('Save course'),
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                      ),
-                    ),
+                  child: CustomButton(
+                    label: tr('Save course'),
+                    isLoading: _saving,
+                    onPressed: _save,
                   ),
                 ),
               ],
@@ -401,16 +360,5 @@ class _AddCourseScreenState extends State<AddCourseScreen> {
   InputDecoration _inputDecoration({String? hint}) => InputDecoration(
     hintText: hint,
     hintStyle: TextStyle(color: _colors.hint, fontSize: 13),
-    filled: true,
-    fillColor: _colors.surface,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: _colors.border),
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: _colors.border),
-    ),
   );
 }

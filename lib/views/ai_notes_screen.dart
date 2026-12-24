@@ -12,6 +12,8 @@ import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
 import '../widgets/rich_content.dart';
+import '../widgets/custom_button.dart';
+import '../widgets/icon_badge.dart';
 
 class AiNotesScreen extends StatefulWidget {
   const AiNotesScreen({required this.session, super.key});
@@ -37,19 +39,30 @@ class _AiNotesScreenState extends State<AiNotesScreen> {
         backgroundColor: _colors.background,
         body: BrandedArea(
           child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextButton(
-                  onPressed: () =>
-                      context.go('${AppRoutes.aiMaterialGenerator}?mode=notes'),
-                  child: Text(tr('Select a PDF to generate notes')),
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 360),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const IconBadge(Icons.notes_outlined, size: 84),
+                    const SizedBox(height: 24),
+                    CustomButton(
+                      label: tr('Select a PDF to generate notes'),
+                      onPressed: () => context.go(
+                        '${AppRoutes.aiMaterialGenerator}?mode=notes',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    CustomButton(
+                      label: tr('Open saved notes and summaries'),
+                      isOutlined: true,
+                      onPressed: () => context.go(AppRoutes.savedMaterials),
+                    ),
+                  ],
                 ),
-                TextButton(
-                  onPressed: () => context.go(AppRoutes.savedMaterials),
-                  child: Text(tr('Open saved notes and summaries')),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -139,38 +152,14 @@ class _AiNotesScreenState extends State<AiNotesScreen> {
             if (!_reopened)
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 49,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: AppColors.signatureGradient,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: ElevatedButton.icon(
-                      onPressed: _saving ? null : _save,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.transparent,
-                        shadowColor: Colors.transparent,
-                      ),
-                      icon: Icon(
-                        _saved ? Icons.check : Icons.bookmark_border,
-                        color: Colors.white,
-                        size: 18,
-                      ),
-                      label: Text(
-                        _saving
-                            ? tr('Saving…')
-                            : _saved
-                            ? tr('Notes saved')
-                            : tr('Save notes'),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
+                child: CustomButton(
+                  label: _saving
+                      ? tr('Saving…')
+                      : _saved
+                      ? tr('Notes saved')
+                      : tr('Save notes'),
+                  icon: _saved ? Icons.check : Icons.bookmark_border,
+                  onPressed: _saving ? null : _save,
                 ),
               ),
             const MainBottomNavigation(selectedIndex: 3),

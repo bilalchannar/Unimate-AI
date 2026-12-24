@@ -24,4 +24,18 @@ abstract final class AppColors {
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
   );
+
+  /// Behind white text, which would be hard to read on the light blue end of
+  /// [signatureGradient].
+  static const headerGradient = LinearGradient(
+    colors: [primary, secondary],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  static const dangerGradient = LinearGradient(
+    colors: [Color(0xFFB91C1C), error],
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
+  );
 }

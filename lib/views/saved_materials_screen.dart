@@ -8,8 +8,10 @@ import '../routes/app_routes.dart';
 import '../theme/app_palette.dart';
 import '../widgets/app_notice.dart';
 import '../widgets/main_bottom_navigation.dart';
-import '../widgets/name_text.dart';
 import '../widgets/unimate_logo.dart';
+import '../widgets/app_dialog.dart';
+import '../widgets/app_tile.dart';
+import '../widgets/empty_state_widget.dart';
 
 /// Lists the AI notes and summaries that the student has saved.
 class SavedMaterialsScreen extends StatefulWidget {
@@ -45,28 +47,15 @@ class _SavedMaterialsScreenState extends State<SavedMaterialsScreen> {
   }
 
   Future<void> _delete(SavedMaterial item) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          item.isSummary ? tr('Delete summary?') : tr('Delete notes?'),
-        ),
-        content: Text(
-          tr('Delete “{title}”?', {'title': item.result.documentTitle}),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(tr('Cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(tr('Delete')),
-          ),
-        ],
-      ),
+    final confirmed = await confirmAction(
+      context,
+      icon: Icons.delete_outline,
+      title: item.isSummary ? tr('Delete summary?') : tr('Delete notes?'),
+      message: tr('Delete “{title}”?', {'title': item.result.documentTitle}),
+      action: tr('Delete'),
+      isDanger: true,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     try {
       await _controller.deleteSaved(item);
       if (!mounted) return;
@@ -125,21 +114,19 @@ class _SavedMaterialsScreenState extends State<SavedMaterialsScreen> {
                       child: Center(child: CircularProgressIndicator()),
                     )
                   else if (_failed)
-                    _message(
-                      tr(
+                    EmptyStateWidget.failed(
+                      message: tr(
                         'Your saved material could not be loaded. Check your connection and try again.',
                       ),
-                      action: TextButton(
-                        onPressed: _load,
-                        child: Text(tr('Try again')),
-                      ),
+                      onRetry: _load,
                     )
                   else if (_items.isEmpty)
-                    _message(
-                      tr(
+                    EmptyStateWidget(
+                      icon: Icons.bookmark_outline,
+                      message: tr(
                         'Nothing saved yet. Generate notes or a summary, then tap Save.',
                       ),
-                      action: TextButton(
+                      action: OutlinedButton(
                         onPressed: () => context.push(
                           '${AppRoutes.aiMaterialGenerator}?mode=notes',
                         ),
@@ -160,72 +147,28 @@ class _SavedMaterialsScreenState extends State<SavedMaterialsScreen> {
 
   Widget _card(SavedMaterial item) {
     final saved = item.savedAt;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
-      child: Material(
-        color: _colors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(15),
-          side: BorderSide(color: _colors.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          leading: Icon(
-            item.isSummary ? Icons.article_outlined : Icons.notes_outlined,
-            color: _colors.primary,
-          ),
-          title: NameText(
-            item.result.documentTitle,
-            maxLines: 2,
-            style: TextStyle(
-              color: _colors.text,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          subtitle: Text(
-            trJoin([
-              tr('${item.type} ${item.isSummary ? 'summary' : 'notes'}'),
-              item.result.courseName,
-              if (saved != null) trDate('MMM d', saved),
-            ]),
-            style: TextStyle(color: _colors.secondaryText, fontSize: 12),
-          ),
-          trailing: IconButton(
-            tooltip: tr('Delete'),
-            onPressed: () => _delete(item),
-            icon: Icon(Icons.delete_outline, color: _colors.secondaryText),
-          ),
-          onTap: () => context.push(
-            item.isSummary ? AppRoutes.aiSummary : AppRoutes.aiNotes,
-            extra: MaterialSession(
-              result: item.result,
-              filePath: '',
-              savedType: item.type,
-            ),
-          ),
+    return AppTile(
+      icon: item.isSummary ? Icons.article_outlined : Icons.notes_outlined,
+      title: item.result.documentTitle,
+      isName: true,
+      subtitle: trJoin([
+        tr('${item.type} ${item.isSummary ? 'summary' : 'notes'}'),
+        item.result.courseName,
+        if (saved != null) trDate('MMM d', saved),
+      ]),
+      trailing: IconButton(
+        tooltip: tr('Delete'),
+        onPressed: () => _delete(item),
+        icon: Icon(Icons.delete_outline, color: _colors.error, size: 20),
+      ),
+      onTap: () => context.push(
+        item.isSummary ? AppRoutes.aiSummary : AppRoutes.aiNotes,
+        extra: MaterialSession(
+          result: item.result,
+          filePath: '',
+          savedType: item.type,
         ),
       ),
     );
   }
-
-  Widget _message(String text, {required Widget action}) => Container(
-    padding: const EdgeInsets.all(20),
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: _colors.surface,
-      borderRadius: BorderRadius.circular(15),
-      border: Border.all(color: _colors.border),
-    ),
-    child: Column(
-      children: [
-        Text(
-          text,
-          textAlign: TextAlign.center,
-          style: TextStyle(color: _colors.secondaryText, fontSize: 13),
-        ),
-        action,
-      ],
-    ),
-  );
 }

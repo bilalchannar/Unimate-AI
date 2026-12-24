@@ -16,6 +16,10 @@ import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
 import '../widgets/rich_content.dart';
+import '../widgets/app_dialog.dart';
+import '../widgets/app_tile.dart';
+import '../widgets/empty_state_widget.dart';
+import '../widgets/custom_button.dart';
 
 class QuizScreen extends StatefulWidget {
   const QuizScreen({this.quizId = '', super.key});
@@ -30,29 +34,19 @@ class QuizScreen extends StatefulWidget {
         Supabase.instance.client.auth.currentUser == null) {
       return true;
     }
-    final leave = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(tr('Leave quiz?')),
-        content: Text(
-          tr(
-            'Your answers are not submitted yet. They will be lost if you leave.',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(tr('Continue quiz')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(tr('Leave')),
-          ),
-        ],
+    final leave = await confirmAction(
+      context,
+      icon: Icons.exit_to_app_rounded,
+      title: tr('Leave quiz?'),
+      message: tr(
+        'Your answers are not submitted yet. They will be lost if you leave.',
       ),
+      action: tr('Leave'),
+      cancel: tr('Continue quiz'),
+      isDanger: true,
     );
-    if (leave == true) _hasUnsavedAnswers = false;
-    return leave == true;
+    if (leave) _hasUnsavedAnswers = false;
+    return leave;
   }
 
   @override
@@ -187,41 +181,36 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                     Text(tr('Practice quizzes'), style: _title),
                     const SizedBox(height: 8),
                     if (_controller.errorMessage != null)
-                      Text(
-                        tr(_controller.errorMessage!),
-                        style: TextStyle(color: _colors.error),
+                      EmptyStateWidget.failed(
+                        message: tr(_controller.errorMessage!),
                       )
                     else if (_quizzes.isEmpty)
-                      Text(
-                        tr(
+                      EmptyStateWidget(
+                        icon: Icons.quiz_outlined,
+                        message: tr(
                           'No quizzes yet. Create one from your own material in AI Tutor.',
                         ),
-                        style: TextStyle(
-                          color: _colors.secondaryText,
-                          height: 1.5,
+                        action: OutlinedButton(
+                          onPressed: () => context.push(
+                            '${AppRoutes.aiMaterialGenerator}?mode=mcq',
+                          ),
+                          child: Text(tr('Generate MCQs')),
                         ),
                       )
                     else
-                      ..._quizzes.map(
-                        (item) => Card(
-                          color: _colors.surface,
-                          child: ListTile(
-                            title: Text(item.title),
-                            subtitle: Text(
-                              trJoin([
-                                item.courseName,
-                                tr('{n} questions', {
-                                  'n': item.questions.length,
-                                }),
-                              ]),
-                            ),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => context.push(
-                              '${AppRoutes.quiz}?id=${Uri.encodeComponent(item.quizId)}',
-                            ),
+                      for (final item in _quizzes)
+                        AppTile(
+                          icon: Icons.quiz_outlined,
+                          title: item.title,
+                          isName: true,
+                          subtitle: trJoin([
+                            item.courseName,
+                            tr('{n} questions', {'n': item.questions.length}),
+                          ]),
+                          onTap: () => context.push(
+                            '${AppRoutes.quiz}?id=${Uri.encodeComponent(item.quizId)}',
                           ),
                         ),
-                      ),
                   ],
                 ),
               ),
@@ -451,45 +440,33 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                   Row(
                     children: [
                       Expanded(
-                        child: OutlinedButton(
+                        child: CustomButton(
+                          label: tr('Previous'),
+                          isOutlined: true,
+                          height: 48,
                           onPressed: _index > 0
                               ? () => setState(() => _index--)
                               : null,
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size.fromHeight(45),
-                            foregroundColor: _colors.text,
-                            side: BorderSide(color: _colors.border),
-                            backgroundColor: _colors.surface,
-                          ),
-                          child: Text(tr('Previous')),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: ElevatedButton(
+                        child: CustomButton(
+                          label: tr('Next question'),
+                          height: 48,
                           onPressed: _index < quiz.questions.length - 1
                               ? () => setState(() => _index++)
                               : null,
-                          style: ElevatedButton.styleFrom(
-                            minimumSize: const Size.fromHeight(45),
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                          ),
-                          child: Text(tr('Next question')),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  OutlinedButton(
+                  CustomButton(
+                    label: tr('Submit quiz'),
+                    isOutlined: true,
+                    height: 48,
                     onPressed: _submitting ? null : () => _confirmSubmit(),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(44),
-                      foregroundColor: _colors.primary,
-                      backgroundColor: _colors.surface,
-                      side: BorderSide(color: _colors.border),
-                    ),
-                    child: Text(tr('Submit quiz')),
                   ),
                 ],
               ),
@@ -554,33 +531,23 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
 
   Future<void> _confirmSubmit() async {
     final unanswered = _answers.where((answer) => answer == null).length;
-    final okay = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: _colors.surface,
-        title: Text(tr('Submit quiz?')),
-        content: Text(
-          unanswered == 0
-              ? tr('Submit your answers now?')
-              : trCount(
-                  unanswered,
-                  'You have {n} unanswered question. Submit anyway?',
-                  'You have {n} unanswered questions. Submit anyway?',
-                ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(tr('Continue quiz')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(tr('Submit')),
-          ),
-        ],
-      ),
+    final okay = await confirmAction(
+      context,
+      icon: unanswered == 0
+          ? Icons.task_alt_rounded
+          : Icons.help_outline_rounded,
+      title: tr('Submit quiz?'),
+      message: unanswered == 0
+          ? tr('Submit your answers now?')
+          : trCount(
+              unanswered,
+              'You have {n} unanswered question. Submit anyway?',
+              'You have {n} unanswered questions. Submit anyway?',
+            ),
+      action: tr('Submit'),
+      cancel: tr('Continue quiz'),
     );
-    if (mounted && okay == true) _submit();
+    if (mounted && okay) _submit();
   }
 
   Future<void> _submit({bool auto = false}) async {

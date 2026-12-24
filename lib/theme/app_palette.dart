@@ -64,7 +64,10 @@ class AppPalette {
   );
 
   static AppPalette of(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? _dark : _light;
+      forBrightness(Theme.of(context).brightness);
+
+  static AppPalette forBrightness(Brightness brightness) =>
+      brightness == Brightness.dark ? _dark : _light;
 
   final bool isDark;
   final Color background;

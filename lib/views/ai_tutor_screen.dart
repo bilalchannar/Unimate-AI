@@ -14,6 +14,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
 import '../widgets/rich_content.dart';
+import '../widgets/app_dialog.dart';
 
 class AiTutorScreen extends StatefulWidget {
   const AiTutorScreen({super.key});
@@ -46,24 +47,15 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
   }
 
   Future<void> _clearChat() async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('Clear chat?')),
-        content: Text(tr('Remove all messages from this conversation?')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(tr('Cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr('Clear')),
-          ),
-        ],
-      ),
+    final yes = await confirmAction(
+      context,
+      icon: Icons.delete_sweep_outlined,
+      title: tr('Clear chat?'),
+      message: tr('Remove all messages from this conversation?'),
+      action: tr('Clear'),
+      isDanger: true,
     );
-    if (yes == true) await _chat.clear();
+    if (yes) await _chat.clear();
   }
 
   @override
@@ -127,7 +119,8 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                   ),
                   const SizedBox(height: 6),
                   Wrap(
-                    spacing: 7,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       OutlinedButton.icon(
                         onPressed: _sending
@@ -135,10 +128,10 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                             : () => _send(
                                 tr('Quiz me on a topic I have studied.'),
                               ),
-                        icon: const Icon(Icons.help_outline, size: 14),
+                        icon: const Icon(Icons.help_outline, size: 16),
                         label: Text(
                           tr('Quiz me'),
-                          style: TextStyle(fontSize: 11),
+                          style: const TextStyle(fontSize: 12.5),
                         ),
                         style: _promptStyle(),
                       ),
@@ -146,10 +139,10 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                         onPressed: _sending
                             ? null
                             : () => _send(tr('Explain a topic I am studying.')),
-                        icon: const Icon(Icons.menu_book_outlined, size: 14),
+                        icon: const Icon(Icons.menu_book_outlined, size: 16),
                         label: Text(
                           tr('Explain a topic'),
-                          style: TextStyle(fontSize: 11),
+                          style: const TextStyle(fontSize: 12.5),
                         ),
                         style: _promptStyle(),
                       ),
@@ -159,11 +152,11 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                             : () => context.push(AppRoutes.aiMaterialGenerator),
                         icon: const Icon(
                           Icons.picture_as_pdf_outlined,
-                          size: 14,
+                          size: 16,
                         ),
                         label: Text(
                           tr('Study a PDF'),
-                          style: TextStyle(fontSize: 11),
+                          style: const TextStyle(fontSize: 12.5),
                         ),
                         style: _promptStyle(),
                       ),
@@ -523,8 +516,8 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
   ButtonStyle _promptStyle() => OutlinedButton.styleFrom(
     foregroundColor: _colors.primary,
     backgroundColor: _colors.surface,
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-    minimumSize: Size.zero,
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    minimumSize: const Size(0, 40),
     side: BorderSide(color: _colors.border),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
   );

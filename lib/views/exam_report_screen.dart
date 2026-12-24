@@ -12,6 +12,7 @@ import '../models/quiz_model.dart';
 import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
 import '../widgets/name_text.dart';
+import '../widgets/empty_state_widget.dart';
 
 class ExamReportScreen extends StatefulWidget {
   const ExamReportScreen({super.key});
@@ -429,14 +430,8 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
     );
   }
 
-  Widget _empty(String text) => Container(
-    padding: const EdgeInsets.all(14),
-    decoration: _card(),
-    child: Text(
-      text,
-      style: TextStyle(color: _colors.secondaryText, fontSize: 11),
-    ),
-  );
+  Widget _empty(String text) =>
+      EmptyStateWidget(icon: Icons.menu_book_outlined, message: text);
   BoxDecoration _card() => BoxDecoration(
     color: _colors.surface,
     borderRadius: BorderRadius.circular(16),

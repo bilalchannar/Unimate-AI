@@ -7,20 +7,32 @@ class CustomButton extends StatelessWidget {
   const CustomButton({
     required this.label,
     required this.onPressed,
+    this.icon,
+    this.height = 52,
     this.isLoading = false,
     this.isOutlined = false,
+    this.isDanger = false,
     this.showGoogleLogo = false,
     super.key,
   });
 
   final String label;
   final VoidCallback? onPressed;
+  final IconData? icon;
+  final double height;
   final bool isLoading;
   final bool isOutlined;
+
+  /// Red, for something that cannot be undone.
+  final bool isDanger;
   final bool showGoogleLogo;
 
   @override
   Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+    );
+    // A long label shrinks instead of being cut off.
     final child = isLoading
         ? SizedBox(
             width: 20,
@@ -30,57 +42,68 @@ class CustomButton extends StatelessWidget {
               color: isOutlined ? AppColors.primary : Colors.white,
             ),
           )
-        : Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (showGoogleLogo) ...[
-                SvgPicture.asset('assets/images/google_logo.svg', width: 20),
-                const SizedBox(width: 12),
+        : FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              children: [
+                if (showGoogleLogo) ...[
+                  SvgPicture.asset('assets/images/google_logo.svg', width: 20),
+                  const SizedBox(width: 12),
+                ],
+                if (icon != null) ...[
+                  Icon(icon, size: 19),
+                  const SizedBox(width: 8),
+                ],
+                Text(
+                  label,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
               ],
-              Text(label),
-            ],
+            ),
           );
 
     if (isOutlined) {
+      final colors = Theme.of(context).colorScheme;
       return SizedBox(
         width: double.infinity,
-        height: 52,
+        height: height,
         child: OutlinedButton(
           onPressed: isLoading ? null : onPressed,
           style: OutlinedButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.surface,
-            side: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+            foregroundColor: isDanger ? colors.error : null,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            shape: shape,
           ),
           child: child,
         ),
       );
     }
 
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: AppColors.signatureGradient,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: ElevatedButton(
-          onPressed: isLoading ? null : onPressed,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.transparent,
-            disabledBackgroundColor: Colors.transparent,
-            shadowColor: Colors.transparent,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+    return Opacity(
+      opacity: onPressed == null && !isLoading ? .55 : 1,
+      child: SizedBox(
+        width: double.infinity,
+        height: height,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: isDanger
+                ? AppColors.dangerGradient
+                : AppColors.signatureGradient,
+            borderRadius: BorderRadius.circular(12),
           ),
-          child: child,
+          child: ElevatedButton(
+            onPressed: isLoading ? null : onPressed,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.transparent,
+              disabledBackgroundColor: Colors.transparent,
+              shadowColor: Colors.transparent,
+              foregroundColor: Colors.white,
+              disabledForegroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              shape: shape,
+            ),
+            child: child,
+          ),
         ),
       ),
     );

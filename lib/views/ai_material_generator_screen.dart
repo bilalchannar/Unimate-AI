@@ -14,10 +14,14 @@ import '../models/ai_material_model.dart';
 import '../models/course_model.dart';
 import '../routes/app_routes.dart';
 import '../services/resource_service.dart';
-import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
 import '../widgets/name_text.dart';
+import '../widgets/app_dialog.dart';
+import '../widgets/app_dropdown.dart';
+import '../widgets/app_sheet.dart';
+import '../widgets/app_tile.dart';
+import '../widgets/custom_button.dart';
 
 class AiMaterialGeneratorScreen extends StatefulWidget {
   const AiMaterialGeneratorScreen({
@@ -39,7 +43,6 @@ class AiMaterialGeneratorScreen extends StatefulWidget {
 
 class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
   AppPalette get _colors => AppPalette.of(context);
-  static const _pickResource = '__pick_pdf__';
   final _coursesController = CoursesController();
   final _materialController = AiMaterialController();
   final _count = ValueNotifier<double>(10);
@@ -275,42 +278,37 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
                 tr('Course'),
                 style: TextStyle(color: _colors.secondaryText, fontSize: 10),
               ),
-              DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  isExpanded: true,
-                  value: _course?.courseId,
-                  hint: Text(tr('Select a course')),
-                  items: _courses
-                      .map(
-                        (course) => DropdownMenuItem(
-                          value: course.courseId,
-                          child: NameText(
-                            '${course.courseName} · ${course.courseCode}',
-                            style: TextStyle(
-                              color: _colors.text,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: _generating
-                      ? null
-                      : (id) {
-                          setState(() {
-                            _course = _courses
-                                .where((course) => course.courseId == id)
-                                .firstOrNull;
-                            if (widget.session == null) {
-                              _resourceId = null;
-                              _topic = null;
-                              _fileName = null;
-                              _filePath = null;
-                            }
-                          });
-                        },
+              AppDropdown<String>(
+                value: _course?.courseId,
+                options: [for (final course in _courses) course.courseId],
+                textOf: (id) {
+                  final course = _courses.firstWhere(
+                    (course) => course.courseId == id,
+                  );
+                  return '${course.courseName} · ${course.courseCode}';
+                },
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
                 ),
+                decoration: InputDecoration.collapsed(
+                  hintText: tr('Select a course'),
+                ),
+                onChanged: _generating
+                    ? null
+                    : (id) {
+                        setState(() {
+                          _course = _courses
+                              .where((course) => course.courseId == id)
+                              .firstOrNull;
+                          if (widget.session == null) {
+                            _resourceId = null;
+                            _topic = null;
+                            _fileName = null;
+                            _filePath = null;
+                          }
+                        });
+                      },
               ),
             ],
           ),
@@ -320,83 +318,98 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
     ),
   );
 
-  Widget _resourceSelector() => Container(
-    padding: const EdgeInsets.fromLTRB(12, 7, 12, 7),
-    decoration: _fieldDecoration(),
-    child: Row(
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: _colors.pick(0xFFF5F0FF, 0xFF2A2350),
-            borderRadius: BorderRadius.circular(11),
-          ),
-          child: Icon(
-            Icons.description_outlined,
-            color: _colors.secondary,
-            size: 20,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                tr('Resource'),
-                style: TextStyle(color: _colors.secondaryText, fontSize: 10),
-              ),
-              DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  isExpanded: true,
-                  value: _filePath == null ? _pickResource : 'selected',
-                  items: [
-                    DropdownMenuItem(
-                      value: '__topic__',
-                      child: Text(tr('Enter a topic or study text')),
-                    ),
-                    DropdownMenuItem(
-                      value: _pickResource,
-                      child: Text(
-                        _topic == null
-                            ? tr('Choose a PDF from device')
-                            : tr('Topic: {topic}', {'topic': _fileName!}),
+  Widget _resourceSelector() {
+    final topic = _topic;
+    final chosen = topic != null
+        ? tr('Topic: {topic}', {'topic': _fileName!})
+        : _filePath != null
+        ? _fileName ?? tr('Selected PDF')
+        : null;
+    return Material(
+      type: MaterialType.transparency,
+      child: Ink(
+        decoration: _fieldDecoration(),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(13),
+          onTap: _generating ? null : _chooseResource,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: _colors.pick(0xFFF5F0FF, 0xFF2A2350),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    topic == null
+                        ? Icons.description_outlined
+                        : Icons.edit_note_rounded,
+                    color: _colors.secondary,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr('Resource'),
+                        style: TextStyle(
+                          color: _colors.secondaryText,
+                          fontSize: 10,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      NameText(
+                        chosen ?? tr('Choose a PDF or enter a topic'),
                         style: TextStyle(
                           color: _colors.text,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ),
-                    if (_filePath != null)
-                      DropdownMenuItem(
-                        value: 'selected',
-                        child: NameText(
-                          _fileName ?? tr('Selected PDF'),
-                          style: TextStyle(
-                            color: _colors.text,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                  ],
-                  onChanged: _generating
-                      ? null
-                      : (value) {
-                          if (value == '__topic__') _enterTopic();
-                          if (value == _pickResource) _pickPdf();
-                        },
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: _colors.secondaryText,
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(width: 4),
+      ),
+    );
+  }
+
+  Future<void> _chooseResource() async {
+    final choice = await showAppSheet<String>(
+      context,
+      title: tr('What do you want to study?'),
+      subtitle: tr('Use your own PDF, or write the topic yourself.'),
+      children: (context) => [
+        AppTile(
+          icon: Icons.picture_as_pdf_outlined,
+          title: tr('Choose a PDF from device'),
+          subtitle: tr('PDF · up to 10 MB'),
+          onTap: () => Navigator.pop(context, 'pdf'),
+        ),
+        AppTile(
+          icon: Icons.edit_note_rounded,
+          color: _colors.secondary,
+          title: tr('Enter a topic or study text'),
+          onTap: () => Navigator.pop(context, 'topic'),
+        ),
       ],
-    ),
-  );
+    );
+    if (choice == 'pdf') await _pickPdf();
+    if (choice == 'topic') await _enterTopic();
+  }
 
   Widget _questionCountCard() => Container(
     padding: const EdgeInsets.fromLTRB(16, 13, 16, 11),
@@ -516,66 +529,39 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
     ),
   );
 
-  Widget _generateButton(String mode, String label) => SizedBox(
-    height: 50,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: AppColors.signatureGradient,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: ElevatedButton.icon(
-        onPressed: _generating ? null : () => _generate(mode),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.transparent,
-          shadowColor: Colors.transparent,
-          disabledBackgroundColor: Colors.transparent,
-        ),
-        icon: _generating
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-            : const Icon(Icons.auto_awesome, size: 17, color: Colors.white),
-        label: Text(
-          _generating
-              ? (_topic == null ? tr('Processing PDF…') : tr('Generating…'))
-              : label,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    ),
+  Widget _generateButton(String mode, String label) => CustomButton(
+    label: !_generating
+        ? label
+        : _topic == null
+        ? tr('Processing PDF…')
+        : tr('Generating…'),
+    icon: _generating ? Icons.hourglass_top_rounded : Icons.auto_awesome,
+    onPressed: _generating ? null : () => _generate(mode),
   );
 
   Future<void> _enterTopic() async {
     String text = '';
     final result = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('Topic or study text')),
-        content: TextField(
-          maxLines: 5,
-          maxLength: 8000,
-          onChanged: (v) => text = v.trim(),
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) => AppDialog(
+          icon: Icons.edit_note_rounded,
+          title: tr('Topic or study text'),
+          subtitle: tr('Write a topic, or paste text from your notes.'),
+          action: tr('Use topic'),
+          onAction: text.isEmpty ? null : () => Navigator.pop(context, text),
+          child: TextField(
+            autofocus: true,
+            minLines: 5,
+            maxLines: 8,
+            maxLength: 8000,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              hintText: tr('For example: binary search trees'),
+            ),
+            onChanged: (value) => refresh(() => text = value.trim()),
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(tr('Cancel')),
-          ),
-          TextButton(
-            onPressed: () {
-              if (text.isNotEmpty) Navigator.pop(ctx, text);
-            },
-            child: Text(tr('Use topic')),
-          ),
-        ],
       ),
     );
     if (result != null && mounted) {

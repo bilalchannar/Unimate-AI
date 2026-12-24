@@ -23,6 +23,13 @@ import '../theme/app_palette.dart';
 import '../widgets/controller_scope.dart';
 import '../widgets/main_bottom_navigation.dart';
 import '../widgets/name_text.dart';
+import '../widgets/app_dialog.dart';
+import '../widgets/app_dropdown.dart';
+import '../widgets/app_pickers.dart';
+import '../widgets/app_sheet.dart';
+import '../widgets/app_tile.dart';
+import '../widgets/custom_button.dart';
+import '../widgets/empty_state_widget.dart';
 
 class PlannerScreen extends StatefulWidget {
   const PlannerScreen({super.key});
@@ -184,10 +191,14 @@ class _PlannerScreenState extends State<PlannerScreen> {
                         ),
                       )
                     else if (_controller.errorMessage != null)
-                      _empty(tr(_controller.errorMessage!), onRetry: _load)
+                      EmptyStateWidget.failed(
+                        message: tr(_controller.errorMessage!),
+                        onRetry: _load,
+                      )
                     else if (_visibleTasks.isEmpty)
-                      _empty(
-                        tr(
+                      EmptyStateWidget(
+                        icon: Icons.event_available_outlined,
+                        message: tr(
                           'No upcoming {items} yet. Add a task to get started.',
                           {'items': tr(_typeLabels[_tab]).toLowerCase()},
                         ),
@@ -207,9 +218,12 @@ class _PlannerScreenState extends State<PlannerScreen> {
                         children: [
                           for (final t in _controller.tasks)
                             if (t.isCompleted && t.taskType == _types[_tab])
-                              ListTile(
-                                title: Text(t.title),
-                                subtitle: Text(t.courseCode),
+                              AppTile(
+                                icon: Icons.check_circle_outline,
+                                color: _colors.success,
+                                title: t.title,
+                                subtitle: t.courseCode,
+                                isName: true,
                                 onTap: () => _showTaskDetails(t),
                               ),
                         ],
@@ -326,79 +340,68 @@ class _PlannerScreenState extends State<PlannerScreen> {
     ),
   );
 
-  Widget _learningTools() => Row(
-    children: [
-      Expanded(
-        child: OutlinedButton.icon(
-          onPressed: () => _openTaskForm(),
-          icon: const Icon(Icons.add, size: 16),
-          label: Text(tr('Add task / exam')),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: _colors.primary,
-            side: BorderSide(color: _colors.border),
-            backgroundColor: _colors.surface,
+  Widget _learningTools() {
+    Widget button(IconData icon, String label, VoidCallback onPressed) =>
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: onPressed,
+            icon: Icon(icon, size: 17),
+            label: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: _colors.primary,
+              side: BorderSide(color: _colors.border),
+              backgroundColor: _colors.surface,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              textStyle: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
+        );
+    return Row(
+      children: [
+        button(Icons.add, tr('Add task / exam'), () => _openTaskForm()),
+        const SizedBox(width: 8),
+        button(
+          Icons.insights_outlined,
+          tr('Study insights'),
+          _openLearningTools,
         ),
-      ),
-      const SizedBox(width: 8),
-      Expanded(
-        child: OutlinedButton.icon(
-          onPressed: () => _openLearningTools(),
-          icon: const Icon(Icons.insights_outlined, size: 16),
-          label: Text(tr('Study insights')),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: _colors.primary,
-            side: BorderSide(color: _colors.border),
-            backgroundColor: _colors.surface,
-          ),
-        ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
   void _openLearningTools() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: _colors.surface,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.track_changes_outlined),
-              title: Text(tr('Weak topics')),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                context.push('/learning/weak-topics');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.assessment_outlined),
-              title: Text(tr('Exam preparation report')),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                context.push('/learning/exam-report');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.quiz_outlined),
-              title: Text(tr('Available practice quizzes')),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                context.push('/quiz');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.auto_awesome_outlined),
-              title: Text(tr('Study Plan')),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                context.push('/study-plan');
-              },
-            ),
-          ],
-        ),
-      ),
+    showAppSheet<void>(
+      context,
+      title: tr('Study insights'),
+      subtitle: tr('See where you stand and what to study next.'),
+      children: (sheetContext) => [
+        for (final (icon, label, page) in [
+          (
+            Icons.track_changes_outlined,
+            tr('Weak topics'),
+            'learning/weak-topics',
+          ),
+          (
+            Icons.assessment_outlined,
+            tr('Exam preparation report'),
+            'learning/exam-report',
+          ),
+          (Icons.quiz_outlined, tr('Available practice quizzes'), 'quiz'),
+          (Icons.auto_awesome_outlined, tr('Study Plan'), 'study-plan'),
+        ])
+          AppTile(
+            icon: icon,
+            title: label,
+            onTap: () {
+              Navigator.pop(sheetContext);
+              context.push('/$page');
+            },
+          ),
+      ],
     );
   }
 
@@ -445,13 +448,15 @@ class _PlannerScreenState extends State<PlannerScreen> {
     ),
   );
 
+  Color _priorityColor(PlannerTaskModel task) => switch (task.priority) {
+    'High' => _colors.pick(0xFFDC2626, 0xFFF87171),
+    'Medium' => _colors.pick(0xFFB45309, 0xFFFBBF24),
+    _ => _colors.pick(0xFF15803D, 0xFF4ADE80),
+  };
+
   Widget _taskCard(PlannerTaskModel task) {
     final overdue = task.dueDate.isBefore(DateTime.now());
-    final priorityColor = task.priority == 'High'
-        ? _colors.pick(0xFFDC2626, 0xFFF87171)
-        : task.priority == 'Medium'
-        ? _colors.pick(0xFFB45309, 0xFFFBBF24)
-        : _colors.pick(0xFF15803D, 0xFF4ADE80);
+    final priorityColor = _priorityColor(task);
     return InkWell(
       onTap: () => _showTaskDetails(task),
       borderRadius: BorderRadius.circular(15),
@@ -543,23 +548,6 @@ class _PlannerScreenState extends State<PlannerScreen> {
     );
   }
 
-  Widget _empty(String text, {VoidCallback? onRetry}) => Container(
-    padding: const EdgeInsets.all(24),
-    alignment: Alignment.center,
-    decoration: _cardDecoration(),
-    child: Column(
-      children: [
-        Text(
-          text,
-          textAlign: TextAlign.center,
-          style: TextStyle(color: _colors.secondaryText, fontSize: 12),
-        ),
-        if (onRetry != null)
-          TextButton(onPressed: onRetry, child: Text(tr('Try again'))),
-      ],
-    ),
-  );
-
   Future<void> _toggleSort() async {
     setState(() => _sort = 1 - _sort);
     final prefs = await SharedPreferences.getInstance();
@@ -586,228 +574,204 @@ class _PlannerScreenState extends State<PlannerScreen> {
         existing?.dueDate ??
         DateUtils.dateOnly(DateTime.now())
             .add(const Duration(hours: 47, minutes: 59));
-    var dueTime = existing?.dueTime ?? '11:59 PM';
     var priority = existing?.priority ?? 'Medium';
     final result = await showDialog<PlannerTaskModel>(
       context: context,
       builder: (dialogContext) => ControllerScope(
         controllers: [title, description],
         child: StatefulBuilder(
-          builder: (context, setDialog) => AlertDialog(
-            backgroundColor: _colors.surface,
-            title: Text(
-              existing == null ? tr('Add Task / Exam') : tr('Edit task'),
-            ),
-            scrollable: true,
-            content: SizedBox(
-              width: 360,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.only(bottom: 24),
-                child: Form(
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  key: form,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+          builder: (context, setDialog) => AppDialog(
+            icon: isExam ? Icons.school_outlined : Icons.task_alt_rounded,
+            title: existing == null ? tr('Add Task / Exam') : tr('Edit task'),
+            subtitle: tr('Set a deadline and keep everything in one place.'),
+            action: tr('Save'),
+            onAction: () {
+              if (!form.currentState!.validate()) return;
+              final course = _courses.firstWhere(
+                (item) => item.courseId == courseId,
+              );
+              Navigator.pop(
+                dialogContext,
+                PlannerTaskModel(
+                  taskId: existing?.taskId ?? '',
+                  title: title.text,
+                  description: description.text,
+                  taskType: type,
+                  courseId: course.courseId,
+                  courseName: course.courseName,
+                  courseCode: course.courseCode,
+                  dueDate: dueDate,
+                  dueTime: DateFormat('h:mm a').format(dueDate),
+                  priority: priority,
+                  isCompleted: existing?.isCompleted ?? false,
+                ),
+              );
+            },
+            child: Form(
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              key: form,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    expandedInsets: EdgeInsets.zero,
+                    segments: [
+                      ButtonSegment(
+                        value: false,
+                        icon: const Icon(Icons.assignment_outlined, size: 18),
+                        label: Text(tr('Task')),
+                      ),
+                      ButtonSegment(
+                        value: true,
+                        icon: const Icon(Icons.school_outlined, size: 18),
+                        label: Text(tr('Exam')),
+                      ),
+                    ],
+                    selected: {isExam},
+                    onSelectionChanged: (value) => setDialog(() {
+                      isExam = value.first;
+                      type = isExam ? 'Exam' : 'Assignment';
+                    }),
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: title,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(
+                      labelText: tr('Title'),
+                      prefixIcon: const Icon(Icons.edit_outlined, size: 19),
+                    ),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? tr('Enter a title.')
+                        : null,
+                  ),
+                  const SizedBox(height: 14),
+                  AppDropdown<String>(
+                    value: courseId,
+                    options: [for (final course in _courses) course.courseId],
+                    textOf: (id) {
+                      final course = _courses.firstWhere(
+                        (item) => item.courseId == id,
+                      );
+                      return '${course.courseName} · ${course.courseCode}';
+                    },
+                    decoration: InputDecoration(
+                      labelText: tr('Course'),
+                      prefixIcon: const Icon(
+                        Icons.menu_book_outlined,
+                        size: 19,
+                      ),
+                    ),
+                    onChanged: (value) =>
+                        setDialog(() => courseId = value ?? courseId),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
                     children: [
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text(
-                          existing == null
-                              ? tr('NEW PLANNER ITEM')
-                              : tr('EDIT PLANNER ITEM'),
-                          style: TextStyle(
-                            color: _colors.primary,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
+                      if (!isExam) ...[
+                        Expanded(
+                          child: AppDropdown<String>(
+                            value: type == 'Quiz' ? 'Quiz' : 'Assignment',
+                            options: const ['Assignment', 'Quiz'],
+                            textOf: tr,
+                            decoration: InputDecoration(
+                              labelText: tr('Task type'),
+                            ),
+                            onChanged: (value) =>
+                                setDialog(() => type = value ?? type),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text(
-                          tr(
-                            'Set a deadline and keep everything in one place.',
-                          ),
-                          style: TextStyle(
-                            color: _colors.secondaryText,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      SegmentedButton<bool>(
-                        segments: [
-                          ButtonSegment(value: false, label: Text(tr('Task'))),
-                          ButtonSegment(value: true, label: Text(tr('Exam'))),
-                        ],
-                        selected: {isExam},
-                        onSelectionChanged: (value) => setDialog(() {
-                          isExam = value.first;
-                          type = isExam ? 'Exam' : 'Assignment';
-                        }),
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: title,
-                        decoration: InputDecoration(labelText: tr('Title')),
-                        validator: (value) =>
-                            value == null || value.trim().isEmpty
-                            ? tr('Enter a title.')
-                            : null,
-                      ),
-                      const SizedBox(height: 10),
-                      if (!isExam)
-                        DropdownButtonFormField<String>(
-                          initialValue: type == 'Quiz' ? 'Quiz' : 'Assignment',
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        child: AppDropdown<String>(
+                          value: priority,
+                          options: _priorities,
+                          textOf: tr,
                           decoration: InputDecoration(
-                            labelText: tr('Task type'),
+                            labelText: tr('Priority'),
                           ),
-                          items: const ['Assignment', 'Quiz']
-                              .map(
-                                (value) => DropdownMenuItem(
-                                  value: value,
-                                  child: Text(tr(value)),
-                                ),
-                              )
-                              .toList(),
                           onChanged: (value) =>
-                              setDialog(() => type = value ?? type),
+                              setDialog(() => priority = value ?? priority),
                         ),
-                      if (!isExam) const SizedBox(height: 10),
-                      DropdownButtonFormField<String>(
-                        initialValue: courseId,
-                        isExpanded: true,
-                        decoration: InputDecoration(labelText: tr('Course')),
-                        items: _courses
-                            .map(
-                              (course) => DropdownMenuItem(
-                                value: course.courseId,
-                                child: NameText(
-                                  '${course.courseName} · ${course.courseCode}',
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) =>
-                            setDialog(() => courseId = value ?? courseId),
-                      ),
-                      const SizedBox(height: 10),
-                      TextFormField(
-                        controller: description,
-                        decoration: InputDecoration(
-                          labelText: tr('Description (optional)'),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          TextButton.icon(
-                            onPressed: () async {
-                              final picked = await showDatePicker(
-                                context: context,
-                                initialDate: dueDate,
-                                firstDate: DateTime.now().subtract(
-                                  const Duration(days: 365),
-                                ),
-                                lastDate: DateTime.now().add(
-                                  const Duration(days: 3650),
-                                ),
-                              );
-                              if (picked != null) {
-                                setDialog(
-                                  () => dueDate = DateTime(
-                                    picked.year,
-                                    picked.month,
-                                    picked.day,
-                                    dueDate.hour,
-                                    dueDate.minute,
-                                  ),
-                                );
-                              }
-                            },
-                            icon: const Icon(Icons.calendar_month_outlined),
-                            label: Text(trDate('MMM d, y', dueDate)),
-                          ),
-                          TextButton.icon(
-                            onPressed: () async {
-                              final picked = await showTimePicker(
-                                context: context,
-                                initialTime: TimeOfDay(
-                                  hour: dueDate.hour,
-                                  minute: dueDate.minute,
-                                ),
-                              );
-                              if (picked != null) {
-                                setDialog(() {
-                                  dueDate = DateTime(
-                                    dueDate.year,
-                                    dueDate.month,
-                                    dueDate.day,
-                                    picked.hour,
-                                    picked.minute,
-                                  );
-                                  dueTime = DateFormat('h:mm a')
-                                      .format(dueDate);
-                                });
-                              }
-                            },
-                            icon: const Icon(Icons.schedule_outlined),
-                            label: Text(trTime(dueDate)),
-                          ),
-                        ],
-                      ),
-                      DropdownButtonFormField<String>(
-                        initialValue: priority,
-                        decoration: InputDecoration(labelText: tr('Priority')),
-                        items: _priorities
-                            .map(
-                              (value) => DropdownMenuItem(
-                                value: value,
-                                child: Text(tr(value)),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) =>
-                            setDialog(() => priority = value ?? priority),
                       ),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: PickerField(
+                          icon: Icons.calendar_month_outlined,
+                          label: tr('Date'),
+                          value: trDate('MMM d, y', dueDate),
+                          onTap: () async {
+                            final now = DateTime.now();
+                            final picked = await pickDate(
+                              context,
+                              initial: dueDate,
+                              first: now.subtract(const Duration(days: 365)),
+                              last: now.add(const Duration(days: 3650)),
+                            );
+                            if (picked == null) return;
+                            setDialog(
+                              () => dueDate = DateTime(
+                                picked.year,
+                                picked.month,
+                                picked.day,
+                                dueDate.hour,
+                                dueDate.minute,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: PickerField(
+                          icon: Icons.schedule_outlined,
+                          label: tr('Time'),
+                          value: trTime(dueDate),
+                          onTap: () async {
+                            final picked = await pickTime(
+                              context,
+                              initial: TimeOfDay.fromDateTime(dueDate),
+                              suggestions: const [
+                                TimeOfDay(hour: 9, minute: 0),
+                                TimeOfDay(hour: 12, minute: 0),
+                                TimeOfDay(hour: 17, minute: 0),
+                                TimeOfDay(hour: 23, minute: 59),
+                              ],
+                            );
+                            if (picked == null) return;
+                            setDialog(
+                              () => dueDate = DateTime(
+                                dueDate.year,
+                                dueDate.month,
+                                dueDate.day,
+                                picked.hour,
+                                picked.minute,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: description,
+                    minLines: 1,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      labelText: tr('Description (optional)'),
+                      prefixIcon: const Icon(Icons.notes_outlined, size: 19),
+                    ),
+                  ),
+                ],
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: Text(tr('Cancel')),
-              ),
-              FilledButton(
-                onPressed: () {
-                  if (!form.currentState!.validate()) return;
-                  final course = _courses.firstWhere(
-                    (item) => item.courseId == courseId,
-                  );
-                  Navigator.pop(
-                    dialogContext,
-                    PlannerTaskModel(
-                      taskId: existing?.taskId ?? '',
-                      title: title.text,
-                      description: description.text,
-                      taskType: type,
-                      courseId: course.courseId,
-                      courseName: course.courseName,
-                      courseCode: course.courseCode,
-                      dueDate: dueDate,
-                      dueTime: dueTime,
-                      priority: priority,
-                      isCompleted: existing?.isCompleted ?? false,
-                    ),
-                  );
-                },
-                child: Text(tr('Save')),
-              ),
-            ],
           ),
         ),
       ),
@@ -826,115 +790,152 @@ class _PlannerScreenState extends State<PlannerScreen> {
     await _load();
   }
 
-  Future<void> _showTaskDetails(PlannerTaskModel task) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: _colors.surface,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                task.title,
-                style: const TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                trJoin([
-                  tr(task.taskType),
-                  '${task.courseName} (${task.courseCode})',
-                ]),
-              ),
-              Text(
-                trJoin([
-                  trDate('EEEE, MMM d', task.dueDate),
-                  trTime(task.dueDate),
-                  tr('{level} priority', {'level': tr(task.priority)}),
-                ]),
-              ),
-              CheckboxListTile(
-                title: Text(tr('Mark as done')),
-                value: task.isCompleted,
-                onChanged: (value) async {
-                  Navigator.pop(sheetContext);
-                  try {
-                    await StudentStore.instance
-                        .collection('planner_tasks')
-                        .doc(task.taskId)
-                        .set({'isCompleted': value}, merge: true);
-                    if (mounted) await _load();
-                  } catch (_) {
-                    if (mounted) _notice('Could not update task.');
-                  }
-                },
-              ),
-              if (task.description.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(task.description),
-                ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  TextButton.icon(
-                    onPressed: () {
-                      Navigator.pop(sheetContext);
-                      _openTaskForm(existing: task);
-                    },
-                    icon: const Icon(Icons.edit_outlined),
-                    label: Text(tr('Edit')),
-                  ),
-                  TextButton.icon(
-                    onPressed: () {
-                      Navigator.pop(sheetContext);
-                      _deleteTask(task);
-                    },
-                    icon: Icon(Icons.delete_outline, color: _colors.error),
-                    label: Text(
-                      tr('Delete'),
-                      style: TextStyle(color: _colors.error),
-                    ),
-                  ),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: () => Navigator.pop(sheetContext),
-                    child: Text(tr('Close')),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  Future<void> _setDone(PlannerTaskModel task, bool done) async {
+    try {
+      await StudentStore.instance
+          .collection('planner_tasks')
+          .doc(task.taskId)
+          .set({'isCompleted': done}, merge: true);
+      if (mounted) await _load();
+    } catch (_) {
+      if (mounted) _notice('Could not update task.');
+    }
   }
 
-  Future<void> _deleteTask(PlannerTaskModel task) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: _colors.surface,
-        title: Text(tr('Delete task?')),
-        content: Text(tr('Delete “{title}”?', {'title': task.title})),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(tr('Cancel')),
+  Future<void> _showTaskDetails(PlannerTaskModel task) => showAppSheet<void>(
+    context,
+    title: task.title,
+    subtitle: '${task.courseName} (${task.courseCode})',
+    children: (sheetContext) => [
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          _chip(_typeIcon(task.taskType), tr(task.taskType), _colors.primary),
+          _chip(
+            Icons.flag_outlined,
+            tr('{level} priority', {'level': tr(task.priority)}),
+            _priorityColor(task),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(tr('Delete')),
+          _chip(
+            Icons.schedule_outlined,
+            trJoin([trDate('EEE, MMM d', task.dueDate), trTime(task.dueDate)]),
+            !task.isCompleted && task.dueDate.isBefore(DateTime.now())
+                ? _colors.error
+                : _colors.secondaryText,
           ),
         ],
       ),
+      if (task.description.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: _colors.background,
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: _colors.border),
+          ),
+          child: Text(
+            task.description,
+            style: TextStyle(color: _colors.text, fontSize: 13.5, height: 1.5),
+          ),
+        ),
+      ],
+      const SizedBox(height: 14),
+      Material(
+        color: task.isCompleted ? _colors.tint : _colors.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: _colors.border),
+        ),
+        child: CheckboxListTile(
+          contentPadding: const EdgeInsetsDirectional.only(start: 14, end: 8),
+          title: Text(
+            tr('Mark as done'),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+          value: task.isCompleted,
+          onChanged: (value) {
+            Navigator.pop(sheetContext);
+            _setDone(task, value ?? false);
+          },
+        ),
+      ),
+      const SizedBox(height: 14),
+      Row(
+        children: [
+          Expanded(
+            child: CustomButton(
+              label: tr('Delete'),
+              icon: Icons.delete_outline,
+              height: 48,
+              isOutlined: true,
+              isDanger: true,
+              onPressed: () {
+                Navigator.pop(sheetContext);
+                _deleteTask(task);
+              },
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: CustomButton(
+              label: tr('Edit'),
+              icon: Icons.edit_outlined,
+              height: 48,
+              onPressed: () {
+                Navigator.pop(sheetContext);
+                _openTaskForm(existing: task);
+              },
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
+
+  IconData _typeIcon(String type) => switch (type) {
+    'Exam' => Icons.school_outlined,
+    'Quiz' => Icons.quiz_outlined,
+    _ => Icons.assignment_outlined,
+  };
+
+  Widget _chip(IconData icon, String text, Color color) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: _colors.isDark ? .16 : .09),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: color, size: 15),
+        const SizedBox(width: 5),
+        Flexible(
+          child: Text(
+            text,
+            style: TextStyle(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _deleteTask(PlannerTaskModel task) async {
+    final confirmed = await confirmAction(
+      context,
+      icon: Icons.delete_outline,
+      title: tr('Delete task?'),
+      message: tr('Delete “{title}”?', {'title': task.title}),
+      action: tr('Delete'),
+      isDanger: true,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     final error = await _controller.delete(task.taskId);
     if (!mounted) return;
     if (error != null) {

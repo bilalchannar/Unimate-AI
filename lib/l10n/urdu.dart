@@ -367,7 +367,6 @@ const urdu = <String, String>{
       'پاس ورڈ ری سیٹ کی ای میل مانگی گئی ہے۔ اپنا اِن باکس دیکھیں۔',
   'Reset password': 'پاس ورڈ ری سیٹ کریں',
   'Email address': 'ای میل ایڈریس',
-  'Sending…': 'بھیجا جا رہا ہے…',
   'Send email': 'ای میل بھیجیں',
   'Privacy Policy': 'پرائیویسی پالیسی',
   'Terms of Service': 'سروس کی شرائط',
@@ -566,7 +565,7 @@ const urdu = <String, String>{
   '{n} task due this week': 'اس ہفتے {n} کام باقی',
   '{n} tasks due this week': 'اس ہفتے {n} کام باقی',
   'Add task': 'کام شامل کریں',
-  'Add task / exam': 'کام یا امتحان شامل کریں',
+  'Add task / exam': 'نیا کام یا امتحان',
   'Study insights': 'پڑھائی کا جائزہ',
   'Exam preparation report': 'امتحان کی تیاری کی رپورٹ',
   'Available practice quizzes': 'دستیاب کوئز',
@@ -575,8 +574,6 @@ const urdu = <String, String>{
       'کام شامل کرنے سے پہلے کورس شامل کریں۔',
   'Add Task / Exam': 'کام یا امتحان شامل کریں',
   'Edit task': 'کام بدلیں',
-  'NEW PLANNER ITEM': 'نیا کام',
-  'EDIT PLANNER ITEM': 'کام میں تبدیلی',
   'Set a deadline and keep everything in one place.':
       'ڈیڈ لائن لگائیں اور سب کچھ ایک جگہ رکھیں۔',
   'Task': 'کام',
@@ -711,7 +708,6 @@ const urdu = <String, String>{
   'Forgot it? Log out and choose “Forgot password?”.':
       'بھول گئے؟ لاگ آؤٹ کر کے «پاس ورڈ بھول گئے؟» چنیں۔',
   'New password': 'نیا پاس ورڈ',
-  'Saving...': 'محفوظ ہو رہا ہے...',
   'Update password': 'پاس ورڈ بدلیں',
   'Add a course before uploading a resource.':
       'فائل اپ لوڈ کرنے سے پہلے کورس شامل کریں۔',
@@ -855,7 +851,38 @@ const urdu = <String, String>{
   'Electrical Engineering': 'الیکٹریکل انجینئرنگ',
   'Business Administration': 'بزنس ایڈمنسٹریشن',
   'hrs': 'گھنٹے',
-  'Page not found · Return home': 'صفحہ نہیں ملا · ہوم پر جائیں',
   '{greeting}, {name}': '{greeting}، {name}',
   '{day}, {time}': '{day}، {time}',
+  'Tomorrow': 'کل',
+  'Next week': 'اگلے ہفتے',
+  'Done': 'ہو گیا',
+  'Date': 'تاریخ',
+  'Time': 'وقت',
+  'Choose a time': 'وقت چنیں',
+  'Starts at': 'شروع ہونے کا وقت',
+  'It will be removed from your timetable.':
+      'یہ آپ کے ٹائم ٹیبل سے ہٹا دی جائے گی۔',
+  'See where you stand and what to study next.':
+      'دیکھیں آپ کہاں کھڑے ہیں اور آگے کیا پڑھنا ہے۔',
+  'Choose a PDF or enter a topic': 'PDF چنیں یا موضوع لکھیں',
+  'What do you want to study?': 'آپ کیا پڑھنا چاہتے ہیں؟',
+  'Use your own PDF, or write the topic yourself.':
+      'اپنی PDF استعمال کریں، یا موضوع خود لکھیں۔',
+  'PDF · up to 10 MB': 'PDF، زیادہ سے زیادہ 10 MB',
+  'Write a topic, or paste text from your notes.':
+      'موضوع لکھیں، یا اپنے نوٹس کا متن پیسٹ کریں۔',
+  'For example: binary search trees': 'مثال کے طور پر: بائنری سرچ ٹریز',
+  'We will email you a link to set a new password.':
+      'ہم آپ کو نیا پاس ورڈ رکھنے کا لنک ای میل کریں گے۔',
+  '{n} deadline ahead': '{n} ڈیڈ لائن باقی',
+  '{n} deadlines ahead': '{n} ڈیڈ لائنز باقی',
+  'Used to work out your overall CGPA.':
+      'اس سے آپ کا مجموعی CGPA نکالا جاتا ہے۔',
+  'Changes every screen and reminder.':
+      'اس سے ہر اسکرین اور یاد دہانی کی زبان بدلتی ہے۔',
+  'Page not found': 'صفحہ نہیں ملا',
+  'This link is wrong, or the page has moved.':
+      'یہ لنک غلط ہے، یا صفحہ کہیں اور چلا گیا ہے۔',
+  'Return home': 'ہوم پر واپس جائیں',
+  '{n} hour': '{n} گھنٹہ',
 };
