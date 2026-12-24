@@ -1,27 +1,28 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'student_store.dart';
 
 import '../models/attendance_model.dart';
 import '../models/planner_task_model.dart';
 
 class PlannerService {
-  PlannerService({FirebaseFirestore? firestore, FirebaseAuth? auth})
-    : _firestore = firestore ?? FirebaseFirestore.instance,
-      _auth = auth ?? FirebaseAuth.instance;
+  PlannerService({StudentStore? store, GoTrueClient? auth})
+    : _store = store ?? StudentStore.instance,
+      _auth = auth ?? Supabase.instance.client.auth;
 
-  final FirebaseFirestore _firestore;
-  final FirebaseAuth _auth;
+  final StudentStore _store;
+  final GoTrueClient _auth;
 
   String get _uid {
     final user = _auth.currentUser;
     if (user == null) throw StateError('Please sign in first.');
-    return user.uid;
+    return user.id;
   }
 
-  CollectionReference<Map<String, dynamic>> get _tasks =>
-      _firestore.collection('students').doc(_uid).collection('planner_tasks');
-  CollectionReference<Map<String, dynamic>> get _attendance =>
-      _firestore.collection('students').doc(_uid).collection('attendance');
+  StudentCollection get _tasks =>
+      _store.scope(_uid).collection('planner_tasks');
+  StudentCollection get _attendance =>
+      _store.scope(_uid).collection('attendance');
 
   Future<List<PlannerTaskModel>> getTasks() async {
     final result = await _tasks.get();
@@ -37,7 +38,7 @@ class PlannerService {
         : _tasks.doc(existingId);
     final data = task.toMap(includeCreatedAt: existingId == null);
     data['taskId'] = reference.id;
-    await reference.set(data, SetOptions(merge: true));
+    await reference.set(data, merge: true);
   }
 
   Future<void> deleteTask(String taskId) => _tasks.doc(taskId).delete();
@@ -55,7 +56,6 @@ class PlannerService {
         .toList();
   }
 
-  Future<void> saveAttendance(AttendanceModel record) => _attendance
-      .doc(record.courseId)
-      .set(record.toMap(), SetOptions(merge: true));
+  Future<void> saveAttendance(AttendanceModel record) =>
+      _attendance.doc(record.courseId).set(record.toMap(), merge: true);
 }

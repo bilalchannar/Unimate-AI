@@ -1,31 +1,32 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../models/student_model.dart';
-import '../services/firebase_service.dart';
+import '../services/account_service.dart';
 
 class AuthController {
-  AuthController({FirebaseService? firebaseService})
-    : _firebaseService = firebaseService ?? FirebaseService();
+  AuthController({AccountService? accountService})
+    : _accountService = accountService ?? AccountService();
 
-  final FirebaseService _firebaseService;
+  final AccountService _accountService;
   StudentModel? _studentProfile;
   String? _profileError;
 
-  User? get currentUser => _firebaseService.currentUser;
+  User? get currentUser => _accountService.currentUser;
   StudentModel? get studentProfile => _studentProfile;
   String? get profileError => _profileError;
   bool get isProfileCompleted => _studentProfile?.profileCompleted ?? false;
 
   Stream<User?> get authenticationChanges =>
-      _firebaseService.authenticationChanges;
+      _accountService.authenticationChanges;
 
-  Future<User?> getInitialUser() => _firebaseService.getInitialUser();
+  Future<User?> getInitialUser() => _accountService.getInitialUser();
 
   Future<StudentModel?> loadCurrentStudentProfile() async {
     final user = currentUser;
     if (user == null) return null;
-    await _loadStudentProfile(user.uid);
+    await _loadStudentProfile(user.id);
     return _studentProfile;
   }
 
@@ -34,18 +35,18 @@ class AuthController {
   }
 
   Future<String?> signIn(String email, String password) async {
-    if (!isValidEmail(email)) return 'Enter a valid university email address.';
+    if (!isValidEmail(email)) return 'Enter a valid email address.';
     if (password.isEmpty) return 'Enter your password.';
 
     try {
-      final result = await _firebaseService.signIn(email, password);
+      final result = await _accountService.signIn(email, password);
       final user = result.user;
       if (user != null) {
-        await _loadStudentProfile(user.uid);
+        await _loadStudentProfile(user.id);
       }
       return null;
-    } on FirebaseAuthException catch (error) {
-      return _getAuthError(error.code);
+    } on AuthException catch (error) {
+      return authError(error);
     } catch (_) {
       return 'Could not sign in. Check your internet connection and try again.';
     }
@@ -63,23 +64,33 @@ class AuthController {
       return 'Complete all required fields.';
     }
     if (!isValidEmail(email)) {
-      return 'Enter a valid university email address.';
+      return 'Enter a valid email address.';
     }
-    if (password.length < 6) {
-      return 'Use a password with at least 6 characters.';
+    if (password.length < 8) {
+      return 'Use a password with at least 8 characters.';
     }
 
     try {
-      final result = await _firebaseService.signUp(email, password);
+      final result = await _accountService.signUp(email, password, {
+        'full_name': fullName.trim(),
+        'university': university.trim(),
+        'degreeProgram': degreeProgram,
+        'currentSemester': currentSemester,
+      });
       final user = result.user;
       if (user == null) {
         return 'Account could not be created. Please try again.';
       }
 
-      await user.updateDisplayName(fullName.trim());
-      await _firebaseService.createStudentIfMissing(
+      if (user.identities?.isEmpty == true) {
+        return _getAuthError('email_exists');
+      }
+      if (result.session == null) {
+        return 'Check your inbox to confirm your email, then sign in.';
+      }
+      await _accountService.createStudentIfMissing(
         StudentModel(
-          uid: user.uid,
+          uid: user.id,
           fullName: fullName.trim(),
           email: email.trim(),
           university: university.trim(),
@@ -88,7 +99,7 @@ class AuthController {
         ),
       );
       _studentProfile = StudentModel(
-        uid: user.uid,
+        uid: user.id,
         fullName: fullName.trim(),
         email: email.trim(),
         university: university.trim(),
@@ -96,40 +107,54 @@ class AuthController {
         currentSemester: currentSemester,
       );
       return null;
-    } on FirebaseAuthException catch (error) {
-      return _getAuthError(error.code);
+    } on AuthException catch (error) {
+      return authError(error);
     } catch (_) {
-      return 'Account was created, but its profile could not be saved. Try again.';
+      return currentUser == null
+          ? 'Could not create an account. Check your connection and try again.'
+          : 'Account created. Sign in again to finish your profile.';
     }
   }
 
   Future<String?> signInWithGoogle() async {
     try {
-      final result = await _firebaseService.signInWithGoogle();
+      final result = await _accountService.signInWithGoogle();
       final user = result?.user;
       if (user != null) {
-        await _loadStudentProfile(user.uid);
+        await _loadStudentProfile(user.id);
       }
       return null;
-    } on FirebaseAuthException catch (error) {
-      return _getAuthError(error.code);
+    } on AuthException catch (error) {
+      return authError(error);
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.canceled) return null;
-      return 'Google sign-in is not available. Check the Firebase setup.';
+      return 'Google sign-in is unavailable. Please use email and password.';
     } catch (_) {
-      return 'Could not sign in with Google. Check the setup and internet connection.';
+      return 'Could not sign in with Google. Try again or use email and password.';
     }
   }
 
   Future<String?> resetPassword(String email) async {
     if (!isValidEmail(email)) return 'Enter a valid email address first.';
     try {
-      await _firebaseService.sendPasswordReset(email);
+      await _accountService.sendPasswordReset(email);
       return null;
-    } on FirebaseAuthException catch (error) {
-      return _getAuthError(error.code);
+    } on AuthException catch (error) {
+      return authError(error);
     } catch (_) {
       return 'Could not send the reset email. Check your connection and try again.';
+    }
+  }
+
+  Future<String?> resendConfirmation(String email) async {
+    if (!isValidEmail(email)) return 'Enter a valid email address first.';
+    try {
+      await _accountService.resendConfirmation(email);
+      return null;
+    } on AuthException catch (error) {
+      return authError(error);
+    } catch (_) {
+      return 'Could not resend the confirmation email. Try again later.';
     }
   }
 
@@ -146,8 +171,8 @@ class AuthController {
     final existingProfile =
         _studentProfile ??
         StudentModel(
-          uid: user.uid,
-          fullName: user.displayName ?? '',
+          uid: user.id,
+          fullName: (user.userMetadata?['full_name'] as String?) ?? '',
           email: user.email ?? '',
         );
 
@@ -160,7 +185,7 @@ class AuthController {
         studentId: studentId.trim(),
         profileCompleted: true,
       );
-      await _firebaseService.saveAcademicProfile(updatedProfile);
+      await _accountService.saveAcademicProfile(updatedProfile);
       _studentProfile = updatedProfile;
       _profileError = null;
       return null;
@@ -169,12 +194,12 @@ class AuthController {
     }
   }
 
-  Future<void> signOut() => _firebaseService.signOut();
+  Future<void> signOut() => _accountService.signOut();
 
   Future<String?> updateStudentProfile(StudentModel updated) async {
     final user = currentUser;
     if (user == null) return 'Please sign in to update your profile.';
-    if (updated.uid != user.uid ||
+    if (updated.uid != user.id ||
         updated.email.toLowerCase() != (user.email ?? '').toLowerCase()) {
       return 'Account details cannot be changed here.';
     }
@@ -186,9 +211,11 @@ class AuthController {
       return 'Complete all required profile fields.';
     }
     try {
-      await _firebaseService.saveAcademicProfile(updated);
-      if (updated.fullName != user.displayName) {
-        await user.updateDisplayName(updated.fullName.trim());
+      await _accountService.saveAcademicProfile(updated);
+      if (updated.fullName != (user.userMetadata?['full_name'] as String?)) {
+        await Supabase.instance.client.auth.updateUser(
+          UserAttributes(data: {'full_name': updated.fullName.trim()}),
+        );
       }
       _studentProfile = updated;
       return null;
@@ -197,49 +224,75 @@ class AuthController {
     }
   }
 
-  Future<String?> uploadProfilePhoto(String path) async {
+  Future<String?> uploadProfilePhoto(XFile path) async {
     final user = currentUser;
     final profile = _studentProfile;
     if (user == null || profile == null) return 'Please sign in first.';
     try {
-      final url = await _firebaseService.uploadProfilePhoto(path);
+      final url = await _accountService.uploadProfilePhoto(path);
       final updated = profile.copyWith(profilePhotoUrl: url);
       _studentProfile = updated;
       return null;
+    } on StateError catch (error) {
+      return error.message;
+    } on StorageException catch (error) {
+      return switch (error.statusCode) {
+        '401' || '403' => 'Sign in again before uploading your photo.',
+        '413' => 'Choose a photo smaller than 5 MB.',
+        _ => 'Photo upload failed. Try a smaller PNG or JPEG.',
+      };
     } catch (_) {
-      return 'Profile photo could not be uploaded. Check Firebase Storage rules.';
+      return 'Profile photo could not be uploaded. Check your connection and try again.';
     }
   }
 
   Future<void> _loadStudentProfile(String uid) async {
     _profileError = null;
     try {
-      _studentProfile = await _firebaseService.getStudentProfile(uid);
+      _studentProfile = await _accountService.getStudentProfile(uid);
     } catch (_) {
       _studentProfile = null;
       _profileError = 'Your account is signed in, but the student profile could not be loaded.';
     }
   }
 
+  String authError(AuthException e) {
+    if (e.message.toLowerCase().contains('already registered')) {
+      return _getAuthError('email_exists');
+    }
+    if (e.statusCode == '429' || (e.code ?? '').contains('rate_limit')) {
+      final seconds = RegExp(r'(\d+) seconds?').firstMatch(e.message)?[1];
+      return seconds == null
+          ? 'Email requests limited. Retry in 60 seconds. The server did not provide an exact reset time.'
+          : 'Please wait $seconds seconds before retrying.';
+    }
+    return _getAuthError(e.code ?? '');
+  }
+
   String _getAuthError(String code) {
-    if (code == 'invalid-email') return 'That email address is not valid.';
-    if (code == 'user-not-found' || code == 'invalid-credential') {
-      return 'Email or password is incorrect.';
+    if (code == 'invalid_credentials') return 'Email or password is incorrect.';
+    if (code == 'email_not_confirmed') {
+      return 'Confirm your email before signing in.';
     }
-    if (code == 'wrong-password') return 'Email or password is incorrect.';
-    if (code == 'email-already-in-use') {
-      return 'An account already exists for this email.';
+    if (code == 'email_exists' ||
+        code == 'user_already_exists' ||
+        code == 'user_already_registered') {
+      return 'This email is already registered. Please sign in or reset your password.';
     }
-    if (code == 'weak-password') return 'Choose a stronger password.';
-    if (code == 'network-request-failed') {
-      return 'Network error. Check your internet connection.';
+    if (code == 'over_email_send_rate_limit') {
+      return 'Too many email requests. Please wait before trying again.';
     }
-    if (code == 'operation-not-allowed') {
-      return 'This sign-in method is not enabled in Firebase yet.';
+    if (code == 'provider_disabled' || code == 'validation_failed') {
+      return 'This sign-in option is unavailable. Try email and password.';
     }
-    if (code == 'missing-google-token') {
-      return 'Google sign-in needs its Firebase OAuth setup to be completed.';
-    }
-    return 'Something went wrong. Please try again.';
+    return switch (code) {
+      'email_address_invalid' =>
+        'Use a valid email address that can receive verification emails.',
+      'email_address_not_authorized' =>
+        'Email delivery is limited to project members. Contact support.',
+      'weak_password' => 'Choose a stronger password.',
+      'over_request_rate_limit' => 'Please wait a moment before trying again.',
+      _ => 'Authentication failed. Check your connection and try again.',
+    };
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unimate_ai/services/app_preferences.dart';
 import 'package:unimate_ai/models/attendance_model.dart';
@@ -71,7 +72,17 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(MaterialApp(home: SettingsScreen()));
+      final router = GoRouter(
+        initialLocation: '/settings',
+        routes: [
+          GoRoute(
+            path: '/settings',
+            builder: (context, state) => const SettingsScreen(),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
       expect(
         tester
@@ -91,7 +102,11 @@ void main() {
         await tester.tap(find.byType(Switch).at(i));
         await tester.pumpAndSettle();
       }
-      await tester.ensureVisible(find.text('App language'));
+      await tester.scrollUntilVisible(
+        find.text('App language'),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('App language'));
       await tester.pumpAndSettle();
@@ -102,10 +117,16 @@ void main() {
       expect(prefs.deadlineAlerts, false);
       expect(prefs.studyPlanNudges, true);
       expect(prefs.themeMode, ThemeMode.dark);
-      await tester.ensureVisible(find.text('Log out'));
+      await tester.scrollUntilVisible(
+        find.text('Log out'),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Log out'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Cancel'));
+      // The screen now speaks the language that was just chosen.
+      await tester.tap(find.text('Cancel karein'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(SettingsScreen), findsOneWidget);

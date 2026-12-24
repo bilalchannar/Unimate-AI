@@ -25,11 +25,12 @@ void main() {
 
     expect(find.text('Create your account'), findsOneWidget);
     expect(find.text('University name'), findsOneWidget);
-    expect(find.text('Degree program'), findsOneWidget);
-    expect(find.text('Current semester'), findsOneWidget);
+    expect(find.text('Degree programme *'), findsOneWidget);
+    expect(find.text('Current semester *'), findsOneWidget);
+    expect(find.text('I agree to the'), findsOneWidget);
     expect(
-      find.text('I agree to the Terms of Service and Privacy Policy.'),
-      findsOneWidget,
+      tester.widget<Checkbox>(find.byType(Checkbox)).semanticLabel,
+      'I agree to the Terms of Service and Privacy Policy',
     );
   });
 }

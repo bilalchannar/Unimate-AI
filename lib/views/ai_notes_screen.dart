@@ -1,3 +1,7 @@
+import '../l10n/tr.dart';
+import '../widgets/app_notice.dart';
+import '../widgets/unimate_logo.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -5,7 +9,9 @@ import '../controllers/ai_material_controller.dart';
 import '../models/ai_material_model.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
+import '../widgets/rich_content.dart';
 
 class AiNotesScreen extends StatefulWidget {
   const AiNotesScreen({required this.session, super.key});
@@ -15,10 +21,12 @@ class AiNotesScreen extends StatefulWidget {
 }
 
 class _AiNotesScreenState extends State<AiNotesScreen> {
+  AppPalette get _colors => AppPalette.of(context);
   final _controller = AiMaterialController();
-  String _type = 'Detailed';
-  bool _saved = false;
+  late String _type = widget.session?.savedType ?? 'Detailed';
+  late bool _saved = _reopened;
   bool _saving = false;
+  bool get _reopened => widget.session?.savedType != null;
 
   @override
   Widget build(BuildContext context) {
@@ -26,12 +34,22 @@ class _AiNotesScreenState extends State<AiNotesScreen> {
     final result = session?.result;
     if (result == null) {
       return Scaffold(
-        backgroundColor: AppColors.background,
-        body: SafeArea(
+        backgroundColor: _colors.background,
+        body: BrandedArea(
           child: Center(
-            child: TextButton(
-              onPressed: () => context.go(AppRoutes.aiMaterialGenerator),
-              child: const Text('Select a PDF to generate notes'),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  onPressed: () =>
+                      context.go('${AppRoutes.aiMaterialGenerator}?mode=notes'),
+                  child: Text(tr('Select a PDF to generate notes')),
+                ),
+                TextButton(
+                  onPressed: () => context.go(AppRoutes.savedMaterials),
+                  child: Text(tr('Open saved notes and summaries')),
+                ),
+              ],
             ),
           ),
         ),
@@ -39,8 +57,8 @@ class _AiNotesScreenState extends State<AiNotesScreen> {
     }
     final topics = _type == 'Short' ? result.shortNotes : result.detailedNotes;
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
+      backgroundColor: _colors.background,
+      body: BrandedArea(
         bottom: false,
         child: Column(
           children: [
@@ -51,21 +69,22 @@ class _AiNotesScreenState extends State<AiNotesScreen> {
                   Row(
                     children: [
                       IconButton(
+                        tooltip: tr('Back'),
                         onPressed: () => context.pop(),
                         icon: const Icon(Icons.arrow_back),
                       ),
-                      const Expanded(child: Text('AI NOTES', style: _eyebrow)),
+                      Expanded(child: Text(tr('AI NOTES'), style: _eyebrow)),
                       OutlinedButton.icon(
-                        onPressed: _saving ? null : _save,
+                        onPressed: _saving || _saved ? null : _save,
                         icon: Icon(
                           _saved ? Icons.bookmark : Icons.bookmark_border,
                           size: 17,
                         ),
-                        label: Text(_saved ? 'Saved' : 'Save'),
+                        label: Text(_saved ? tr('Saved') : tr('Save')),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.primary,
-                          backgroundColor: Colors.white,
-                          side: const BorderSide(color: Color(0xFFDCE4F0)),
+                          foregroundColor: _colors.primary,
+                          backgroundColor: _colors.surface,
+                          side: BorderSide(color: _colors.border),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -75,35 +94,41 @@ class _AiNotesScreenState extends State<AiNotesScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${result.documentTitle} notes',
-                    style: const TextStyle(
-                      color: AppColors.primaryText,
+                    tr('{title} notes', {'title': result.documentTitle}),
+                    style: TextStyle(
+                      color: _colors.text,
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${result.courseName}  ·  ${result.resourceName}',
-                    style: const TextStyle(
-                      color: AppColors.secondaryText,
+                    trJoin([result.courseName, result.resourceName]),
+                    style: TextStyle(
+                      color: _colors.secondaryText,
                       fontSize: 12,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _selector(),
+                  if (_reopened)
+                    Text(
+                      tr('$_type notes'),
+                      style: TextStyle(color: _colors.primary, fontSize: 12),
+                    )
+                  else
+                    _selector(),
                   const SizedBox(height: 20),
-                  const Text(
-                    'TOPIC-WISE NOTES',
+                  Text(
+                    tr('TOPIC-WISE NOTES'),
                     style: TextStyle(
-                      color: AppColors.secondaryText,
+                      color: _colors.secondaryText,
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 9),
                   if (topics.isEmpty)
-                    _empty('No notes were returned for this view.')
+                    _empty(tr('No notes were returned for this view.'))
                   else
                     ...topics.asMap().entries.map(
                       (entry) => _topicCard(entry.key, entry.value),
@@ -111,42 +136,43 @@ class _AiNotesScreenState extends State<AiNotesScreen> {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-              child: SizedBox(
-                width: double.infinity,
-                height: 49,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: AppColors.signatureGradient,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: ElevatedButton.icon(
-                    onPressed: _saving ? null : _save,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
+            if (!_reopened)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 49,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: AppColors.signatureGradient,
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    icon: Icon(
-                      _saved ? Icons.check : Icons.bookmark_border,
-                      color: Colors.white,
-                      size: 18,
-                    ),
-                    label: Text(
-                      _saving
-                          ? 'Saving…'
-                          : _saved
-                          ? 'Notes saved'
-                          : 'Save notes',
-                      style: const TextStyle(
+                    child: ElevatedButton.icon(
+                      onPressed: _saving ? null : _save,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                      ),
+                      icon: Icon(
+                        _saved ? Icons.check : Icons.bookmark_border,
                         color: Colors.white,
-                        fontWeight: FontWeight.w600,
+                        size: 18,
+                      ),
+                      label: Text(
+                        _saving
+                            ? tr('Saving…')
+                            : _saved
+                            ? tr('Notes saved')
+                            : tr('Save notes'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
             const MainBottomNavigation(selectedIndex: 3),
           ],
         ),
@@ -157,7 +183,7 @@ class _AiNotesScreenState extends State<AiNotesScreen> {
   Widget _selector() => Container(
     padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(
-      color: const Color(0xFFF0F4F8),
+      color: _colors.muted,
       borderRadius: BorderRadius.circular(13),
     ),
     child: Row(
@@ -173,7 +199,7 @@ class _AiNotesScreenState extends State<AiNotesScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 10),
               decoration: BoxDecoration(
-                color: selected ? Colors.white : Colors.transparent,
+                color: selected ? _colors.surface : Colors.transparent,
                 borderRadius: BorderRadius.circular(10),
                 boxShadow: selected
                     ? [
@@ -185,10 +211,10 @@ class _AiNotesScreenState extends State<AiNotesScreen> {
                     : null,
               ),
               child: Text(
-                value,
+                tr(value),
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: selected ? AppColors.primary : AppColors.secondaryText,
+                  color: selected ? _colors.primary : _colors.secondaryText,
                   fontSize: 12,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                 ),
@@ -215,14 +241,14 @@ class _AiNotesScreenState extends State<AiNotesScreen> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: index.isEven
-                    ? const Color(0xFFEEF2FF)
-                    : const Color(0xFFE8FCFE),
+                    ? _colors.tint
+                    : _colors.pick(0xFFE8FCFE, 0xFF12313B),
                 borderRadius: BorderRadius.circular(9),
               ),
               child: Text(
                 '${index + 1}'.padLeft(2, '0'),
                 style: TextStyle(
-                  color: index.isEven ? AppColors.primary : AppColors.accent,
+                  color: index.isEven ? _colors.primary : AppColors.accent,
                   fontSize: 9,
                   fontWeight: FontWeight.w700,
                 ),
@@ -230,10 +256,10 @@ class _AiNotesScreenState extends State<AiNotesScreen> {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
+              child: RichContent(
                 topic.title,
-                style: const TextStyle(
-                  color: AppColors.primaryText,
+                style: TextStyle(
+                  color: _colors.text,
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                 ),
@@ -248,16 +274,16 @@ class _AiNotesScreenState extends State<AiNotesScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 5),
-                  child: Icon(Icons.circle, size: 5, color: AppColors.primary),
+                  child: Icon(Icons.circle, size: 5, color: _colors.primary),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
+                  child: RichContent(
                     point,
-                    style: const TextStyle(
-                      color: AppColors.primaryText,
+                    style: TextStyle(
+                      color: _colors.text,
                       fontSize: 12,
                       height: 1.35,
                     ),
@@ -272,23 +298,24 @@ class _AiNotesScreenState extends State<AiNotesScreen> {
             margin: const EdgeInsets.only(top: 3),
             padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
+              color: _colors.muted,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: RichText(
-              text: TextSpan(
-                style: const TextStyle(fontFamily: 'Inter', fontSize: 11),
+            child: Text.rich(
+              textDirection: RichContent.directionOf(definition.definition),
+              TextSpan(
                 children: [
-                  TextSpan(
-                    text: '${definition.term}  ',
-                    style: const TextStyle(
-                      color: AppColors.primary,
+                  ...RichContent.spans(
+                    '${definition.term}  ',
+                    TextStyle(
+                      color: _colors.primary,
+                      fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  TextSpan(
-                    text: definition.definition,
-                    style: const TextStyle(color: AppColors.secondaryText),
+                  ...RichContent.spans(
+                    definition.definition,
+                    TextStyle(color: _colors.secondaryText, fontSize: 11),
                   ),
                 ],
               ),
@@ -305,7 +332,7 @@ class _AiNotesScreenState extends State<AiNotesScreen> {
     child: Text(
       text,
       textAlign: TextAlign.center,
-      style: const TextStyle(color: AppColors.secondaryText, fontSize: 12),
+      style: TextStyle(color: _colors.secondaryText, fontSize: 12),
     ),
   );
   Future<void> _save() async {
@@ -319,21 +346,25 @@ class _AiNotesScreenState extends State<AiNotesScreen> {
         _saved = true;
         _saving = false;
       });
-      _notice('Notes saved.');
+      _notice('Notes saved. Find them in AI Tutor under Saved.', success: true);
     } catch (error) {
       if (mounted) {
         setState(() => _saving = false);
-        _notice(error.toString());
+        _notice(
+          error is StateError
+              ? error.message
+              : 'Could not save your study material. Please try again.',
+        );
       }
     }
   }
 
-  void _notice(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void _notice(String text, {bool success = false}) =>
+      showNotice(context, text, success: success);
   BoxDecoration _card() => BoxDecoration(
-    color: Colors.white,
+    color: _colors.surface,
     borderRadius: BorderRadius.circular(16),
-    border: Border.all(color: const Color(0xFFDCE4F0)),
+    border: Border.all(color: _colors.border),
     boxShadow: [
       BoxShadow(
         color: Colors.black.withValues(alpha: .035),
@@ -342,10 +373,10 @@ class _AiNotesScreenState extends State<AiNotesScreen> {
       ),
     ],
   );
-}
 
-const _eyebrow = TextStyle(
-  color: AppColors.primary,
-  fontSize: 10,
-  fontWeight: FontWeight.w800,
-);
+  TextStyle get _eyebrow => TextStyle(
+    color: _colors.primary,
+    fontSize: 10,
+    fontWeight: FontWeight.w800,
+  );
+}

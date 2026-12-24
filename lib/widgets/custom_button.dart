@@ -22,12 +22,12 @@ class CustomButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final child = isLoading
-        ? const SizedBox(
+        ? SizedBox(
             width: 20,
             height: 20,
             child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: Colors.white,
+              strokeWidth: 3,
+              color: isOutlined ? AppColors.primary : Colors.white,
             ),
           )
         : Row(

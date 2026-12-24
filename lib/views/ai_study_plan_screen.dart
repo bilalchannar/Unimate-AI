@@ -1,10 +1,16 @@
+import '../l10n/tr.dart';
+import '../widgets/semester_label.dart';
+import '../widgets/app_notice.dart';
+import '../widgets/unimate_logo.dart';
+
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../controllers/study_plan_controller.dart';
 import '../models/study_plan_model.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
+import '../widgets/name_text.dart';
 
 class AiStudyPlanScreen extends StatefulWidget {
   const AiStudyPlanScreen({super.key});
@@ -14,6 +20,7 @@ class AiStudyPlanScreen extends StatefulWidget {
 }
 
 class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
+  AppPalette get _colors => AppPalette.of(context);
   final _controller = StudyPlanController();
   final _hours = TextEditingController(text: '6');
   StudyPlanModel? _plan;
@@ -62,7 +69,7 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: _colors.background,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -70,37 +77,37 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
             _brandHeader(),
             Expanded(
               child: _loading
-                  ? const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.primary,
-                      ),
+                  ? Center(
+                      child: CircularProgressIndicator(color: _colors.primary),
                     )
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
                       children: [
-                        const Text('PERSONALIZED PLANNING', style: _eyebrow),
+                        Text(tr('PERSONALIZED PLANNING'), style: _eyebrow),
                         const SizedBox(height: 4),
-                        const Text('Study Plan', style: _title),
+                        Text(tr('AI Study Plan'), style: _title),
                         const SizedBox(height: 2),
-                        const Text(
-                          'A weekly schedule built around your classes.',
+                        Text(
+                          tr('A weekly schedule built around your classes.'),
                           style: _subtitle,
                         ),
                         const SizedBox(height: 13),
                         if (_plan == null)
                           _empty(
-                            _error ?? 'Generate a study plan from your saved courses, upcoming tasks, and quiz results.',
+                            tr(
+                              'Generate a study plan from your saved courses, upcoming tasks, and quiz results.',
+                            ),
                           )
                         else
                           _summaryCard(_plan!),
                         const SizedBox(height: 13),
                         Row(
                           children: [
-                            const Expanded(
+                            Expanded(
                               child: Text(
-                                'Available hours per week',
+                                tr('Available hours per week'),
                                 style: TextStyle(
-                                  color: AppColors.primaryText,
+                                  color: _colors.text,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -112,9 +119,9 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
                                 controller: _hours,
                                 keyboardType: TextInputType.number,
                                 textAlign: TextAlign.center,
-                                decoration: const InputDecoration(
+                                decoration: InputDecoration(
                                   isDense: true,
-                                  suffixText: 'hrs',
+                                  suffixText: tr('hrs'),
                                   contentPadding: EdgeInsets.symmetric(
                                     horizontal: 7,
                                     vertical: 8,
@@ -130,7 +137,9 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
                           child: ElevatedButton.icon(
                             onPressed: _loading ? null : _generate,
                             icon: const Icon(Icons.autorenew, size: 17),
-                            label: const Text('Regenerate'),
+                            label: Text(
+                              _plan == null ? tr('Generate') : tr('Regenerate'),
+                            ),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primary,
                               foregroundColor: Colors.white,
@@ -144,9 +153,9 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
                           Padding(
                             padding: const EdgeInsets.only(top: 7),
                             child: Text(
-                              _error!,
-                              style: const TextStyle(
-                                color: AppColors.error,
+                              tr(_error!),
+                              style: TextStyle(
+                                color: _colors.error,
                                 fontSize: 11,
                               ),
                             ),
@@ -155,20 +164,23 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
                           const SizedBox(height: 15),
                           Row(
                             children: [
-                              const Expanded(
+                              Expanded(
                                 child: Text(
-                                  'Weekly timetable',
+                                  tr('Weekly timetable'),
                                   style: TextStyle(
-                                    color: AppColors.primaryText,
+                                    color: _colors.text,
                                     fontSize: 18,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
                               Text(
-                                '${DateFormat('MMM d').format(_monday)}–${DateFormat('d').format(_monday.add(const Duration(days: 6)))}',
-                                style: const TextStyle(
-                                  color: AppColors.secondaryText,
+                                trDateRange(
+                                  _monday,
+                                  _monday.add(const Duration(days: 6)),
+                                ),
+                                style: TextStyle(
+                                  color: _colors.secondaryText,
                                   fontSize: 10,
                                 ),
                               ),
@@ -179,15 +191,19 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
                           const SizedBox(height: 8),
                           if (_dayBlocks.isEmpty)
                             _empty(
-                              'No study blocks planned for ${DateFormat('EEEE').format(_selectedDay)}.',
+                              tr('No study blocks planned for {day}.', {
+                                'day': trDate('EEEE', _selectedDay),
+                              }),
                             )
                           else
                             ..._dayBlocks.map(_blockCard),
                           const SizedBox(height: 10),
-                          const Text(
-                            'Rule-based plan from saved academic data. Scheduled classes are excluded when generating the plan.',
+                          Text(
+                            tr(
+                              'Gemini uses your courses, deadlines and quiz results for new plans. Scheduled classes are excluded.',
+                            ),
                             style: TextStyle(
-                              color: AppColors.secondaryText,
+                              color: _colors.secondaryText,
                               fontSize: 10,
                               height: 1.4,
                             ),
@@ -206,65 +222,31 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
   Widget _brandHeader() => Container(
     height: 64,
     padding: const EdgeInsets.symmetric(horizontal: 20),
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+    decoration: BoxDecoration(
+      color: _colors.surface,
+      border: Border(bottom: BorderSide(color: _colors.divider)),
     ),
     child: Row(
       children: [
-        Container(
-          width: 35,
-          height: 35,
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(11),
-          ),
-          child: const Icon(
-            Icons.school_outlined,
-            color: Colors.white,
-            size: 21,
-          ),
-        ),
+        const UniMateLogo(),
         const SizedBox(width: 9),
-        const Text(
-          'UniMate',
-          style: TextStyle(
-            color: AppColors.primaryText,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const Text(
-          ' AI',
-          style: TextStyle(
-            color: AppColors.primary,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        const UniMateWordmark(),
         const Spacer(),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: const Color(0xFFEEF2FF),
+            color: _colors.tint,
             borderRadius: BorderRadius.circular(18),
           ),
-          child: const Row(
+          child: Row(
             children: [
               Icon(
                 Icons.calendar_month_outlined,
-                color: AppColors.primary,
+                color: _colors.primary,
                 size: 13,
               ),
               SizedBox(width: 5),
-              Text(
-                'Semester 04',
-                style: TextStyle(
-                  color: AppColors.primary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              SemesterLabel(),
             ],
           ),
         ),
@@ -291,18 +273,25 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'UNIMATE STUDY PLAN',
+              Text(
+                tr('UNIMATE STUDY PLAN'),
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 9,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: .8,
+                  letterSpacing: trSpacing(.8),
                 ),
               ),
               const SizedBox(height: 5),
               Text(
-                '${plan.blocks.length} blocks · ${(plan.totalStudyMinutes / 60).toStringAsFixed(0)} hours',
+                trJoin([
+                  trCount(plan.blocks.length, '{n} block', '{n} blocks'),
+                  trCount(
+                    (plan.totalStudyMinutes / 60).round(),
+                    '1 hour',
+                    '{n} hours',
+                  ),
+                ]),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 16,
@@ -340,32 +329,30 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
         final selected = DateUtils.isSameDay(date, _selectedDay);
         return Expanded(
           child: Padding(
-            padding: const EdgeInsets.only(right: 4),
+            padding: const EdgeInsetsDirectional.only(end: 4),
             child: InkWell(
               onTap: () => setState(() => _selectedDay = date),
               borderRadius: BorderRadius.circular(10),
               child: Container(
                 height: 44,
                 decoration: BoxDecoration(
-                  color: selected ? AppColors.primary : const Color(0xFFEEF2FF),
+                  color: selected ? AppColors.primary : _colors.tint,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      DateFormat('E').format(date)[0],
+                      trDate('E', date)[0],
                       style: TextStyle(
-                        color: selected
-                            ? Colors.white
-                            : AppColors.secondaryText,
+                        color: selected ? Colors.white : _colors.secondaryText,
                         fontSize: 9,
                       ),
                     ),
                     Text(
-                      DateFormat('d').format(date),
+                      trDate('d', date),
                       style: TextStyle(
-                        color: selected ? Colors.white : AppColors.primaryText,
+                        color: selected ? Colors.white : _colors.text,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
@@ -386,15 +373,22 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
       onTap: () => showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: _colors.surface,
           title: Text(block.topic),
           content: Text(
-            '${block.courseName} (${block.courseCode})\n${DateFormat('EEEE, MMM d').format(block.date)} at ${block.startTime}\n${block.durationMinutes} minutes · ${block.priority} priority',
+            [
+              '${block.courseName} (${block.courseCode})',
+              trJoin([trDate('EEEE, MMM d', block.date), trTime(block.date)]),
+              trJoin([
+                tr('{n} minutes', {'n': block.durationMinutes}),
+                tr('{level} priority', {'level': tr(block.priority)}),
+              ]),
+            ].join('\n'),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Close'),
+              child: Text(tr('Close')),
             ),
           ],
         ),
@@ -403,9 +397,9 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: _colors.surface,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFDCE4F0)),
+          border: Border.all(color: _colors.border),
         ),
         child: Row(
           children: [
@@ -415,19 +409,16 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    DateFormat('EEE').format(block.date),
-                    style: const TextStyle(
-                      color: AppColors.primaryText,
+                    trDate('EEE', block.date),
+                    style: TextStyle(
+                      color: _colors.text,
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   Text(
-                    block.startTime,
-                    style: const TextStyle(
-                      color: AppColors.secondaryText,
-                      fontSize: 9,
-                    ),
+                    trTime(block.date),
+                    style: TextStyle(color: _colors.secondaryText, fontSize: 9),
                   ),
                 ],
               ),
@@ -437,7 +428,7 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
               height: 28,
               decoration: BoxDecoration(
                 color: block.priority == 'High'
-                    ? AppColors.primary
+                    ? _colors.primary
                     : AppColors.accent,
                 borderRadius: BorderRadius.circular(3),
               ),
@@ -447,32 +438,25 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  NameText(
                     block.topic,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.primaryText,
+                    style: TextStyle(
+                      color: _colors.text,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  Text(
+                  NameText(
                     '${block.courseCode} · ${block.courseName}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.secondaryText,
-                      fontSize: 9,
-                    ),
+                    style: TextStyle(color: _colors.secondaryText, fontSize: 9),
                   ),
                 ],
               ),
             ),
             Text(
-              '${block.durationMinutes} min',
-              style: const TextStyle(
-                color: AppColors.primary,
+              tr('{n} min', {'n': block.durationMinutes}),
+              style: TextStyle(
+                color: _colors.primary,
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
               ),
@@ -488,11 +472,7 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
     decoration: _card(),
     child: Text(
       text,
-      style: const TextStyle(
-        color: AppColors.secondaryText,
-        fontSize: 11,
-        height: 1.4,
-      ),
+      style: TextStyle(color: _colors.secondaryText, fontSize: 11, height: 1.4),
     ),
   );
 
@@ -508,6 +488,13 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
     });
     final success = await _controller.generate(hours);
     if (!mounted) return;
+    showNotice(
+      context,
+      success
+          ? 'Study plan saved.'
+          : _controller.errorMessage ?? 'Could not create your study plan.',
+      success: success,
+    );
     setState(() {
       _loading = false;
       _plan = _controller.plan;
@@ -519,9 +506,9 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
   }
 
   BoxDecoration _card() => BoxDecoration(
-    color: Colors.white,
+    color: _colors.surface,
     borderRadius: BorderRadius.circular(15),
-    border: Border.all(color: const Color(0xFFDCE4F0)),
+    border: Border.all(color: _colors.border),
     boxShadow: [
       BoxShadow(
         color: Colors.black.withValues(alpha: .03),
@@ -530,17 +517,15 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
       ),
     ],
   );
-}
 
-const _eyebrow = TextStyle(
-  color: AppColors.primary,
-  fontSize: 10,
-  fontWeight: FontWeight.w800,
-  letterSpacing: .8,
-);
-const _title = TextStyle(
-  color: AppColors.primaryText,
-  fontSize: 27,
-  fontWeight: FontWeight.w700,
-);
-const _subtitle = TextStyle(color: AppColors.secondaryText, fontSize: 13);
+  TextStyle get _eyebrow => TextStyle(
+    color: _colors.primary,
+    fontSize: 10,
+    fontWeight: FontWeight.w800,
+    letterSpacing: trSpacing(.8),
+  );
+  TextStyle get _title =>
+      TextStyle(color: _colors.text, fontSize: 27, fontWeight: FontWeight.w700);
+  TextStyle get _subtitle =>
+      TextStyle(color: _colors.secondaryText, fontSize: 13);
+}

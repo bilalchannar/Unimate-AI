@@ -1,3 +1,7 @@
+import '../l10n/tr.dart';
+import '../widgets/app_notice.dart';
+import '../widgets/unimate_logo.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -5,7 +9,9 @@ import '../controllers/ai_material_controller.dart';
 import '../models/ai_material_model.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
+import '../widgets/rich_content.dart';
 
 class AiSummaryScreen extends StatefulWidget {
   const AiSummaryScreen({required this.session, super.key});
@@ -15,10 +21,12 @@ class AiSummaryScreen extends StatefulWidget {
 }
 
 class _AiSummaryScreenState extends State<AiSummaryScreen> {
+  AppPalette get _colors => AppPalette.of(context);
   final _controller = AiMaterialController();
-  String _type = 'Short';
+  late String _type = widget.session?.savedType ?? 'Short';
   bool _working = false;
   bool _saved = false;
+  bool get _reopened => widget.session?.savedType != null;
 
   @override
   Widget build(BuildContext context) {
@@ -26,20 +34,31 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
     final result = session?.result;
     if (result == null) {
       return Scaffold(
-        backgroundColor: AppColors.background,
-        body: SafeArea(
+        backgroundColor: _colors.background,
+        body: BrandedArea(
           child: Center(
-            child: TextButton(
-              onPressed: () => context.go(AppRoutes.aiMaterialGenerator),
-              child: const Text('Select a PDF to generate a summary'),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  onPressed: () => context.go(
+                    '${AppRoutes.aiMaterialGenerator}?mode=summary',
+                  ),
+                  child: Text(tr('Select a PDF to generate a summary')),
+                ),
+                TextButton(
+                  onPressed: () => context.go(AppRoutes.savedMaterials),
+                  child: Text(tr('Open saved notes and summaries')),
+                ),
+              ],
             ),
           ),
         ),
       );
     }
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
+      backgroundColor: _colors.background,
+      body: BrandedArea(
         bottom: false,
         child: Column(
           children: [
@@ -50,45 +69,58 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
                   Row(
                     children: [
                       IconButton(
+                        tooltip: tr('Back'),
                         onPressed: () => context.pop(),
                         icon: const Icon(Icons.arrow_back),
                       ),
-                      const Expanded(
-                        child: Text('AI SUMMARY', style: _eyebrow),
-                      ),
-                      IconButton(
-                        onPressed: _showOptions,
-                        icon: const Icon(
-                          Icons.more_horiz,
-                          color: AppColors.secondaryText,
+                      Expanded(child: Text(tr('AI SUMMARY'), style: _eyebrow)),
+                      if (!_reopened)
+                        IconButton(
+                          tooltip: tr('Summary options'),
+                          onPressed: _showOptions,
+                          icon: Icon(
+                            Icons.more_horiz,
+                            color: _colors.secondaryText,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                   const SizedBox(height: 4),
                   Text(
                     result.documentTitle,
-                    style: const TextStyle(
-                      color: AppColors.primaryText,
+                    style: TextStyle(
+                      color: _colors.text,
                       fontSize: 25,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${result.courseName}  ·  PDF  ·  ${result.readingMinutes} min read',
-                    style: const TextStyle(
-                      color: AppColors.secondaryText,
+                    _reopened
+                        ? trJoin([result.courseName, result.resourceName])
+                        : trJoin([
+                            result.courseName,
+                            'PDF',
+                            tr('{n} min read', {'n': result.readingMinutes}),
+                          ]),
+                    style: TextStyle(
+                      color: _colors.secondaryText,
                       fontSize: 12,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _selector(),
+                  if (_reopened)
+                    Text(
+                      tr('$_type summary'),
+                      style: TextStyle(color: _colors.primary, fontSize: 12),
+                    )
+                  else
+                    _selector(),
                   const SizedBox(height: 21),
-                  const Text(
-                    'Key points',
+                  Text(
+                    tr('Key points'),
                     style: TextStyle(
-                      color: AppColors.primaryText,
+                      color: _colors.text,
                       fontSize: 19,
                       fontWeight: FontWeight.w700,
                     ),
@@ -96,10 +128,10 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
                   const SizedBox(height: 9),
                   _pointsCard(result.keyPoints),
                   const SizedBox(height: 20),
-                  const Text(
-                    'Important definitions',
+                  Text(
+                    tr('Important definitions'),
                     style: TextStyle(
-                      color: AppColors.primaryText,
+                      color: _colors.text,
                       fontSize: 19,
                       fontWeight: FontWeight.w700,
                     ),
@@ -107,51 +139,52 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
                   const SizedBox(height: 9),
                   _definitionsCard(result.definitions),
                   if (_working)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.all(12),
                       child: Center(
                         child: CircularProgressIndicator(
-                          color: AppColors.primary,
+                          color: _colors.primary,
                         ),
                       ),
                     ),
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _working ? null : _generateNotes,
-                      style: _actionStyle(),
-                      child: const Text('Generate Notes'),
-                    ),
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: _working
-                          ? null
-                          : () => context.push(
-                              AppRoutes.aiMaterialGenerator,
-                              extra: session,
-                            ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size.fromHeight(48),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+            if (!_reopened)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _working ? null : _generateNotes,
+                        style: _actionStyle(),
+                        child: Text(tr('Generate Notes')),
                       ),
-                      child: const Text('Generate MCQs'),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: _working
+                            ? null
+                            : () => context.push(
+                                AppRoutes.aiMaterialGenerator,
+                                extra: session,
+                              ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Text(tr('Generate MCQs')),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
             const MainBottomNavigation(selectedIndex: 3),
           ],
         ),
@@ -162,7 +195,7 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
   Widget _selector() => Container(
     padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(
-      color: const Color(0xFFF0F4F8),
+      color: _colors.muted,
       borderRadius: BorderRadius.circular(13),
     ),
     child: Row(
@@ -178,7 +211,7 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 10),
               decoration: BoxDecoration(
-                color: selected ? Colors.white : Colors.transparent,
+                color: selected ? _colors.surface : Colors.transparent,
                 borderRadius: BorderRadius.circular(10),
                 boxShadow: selected
                     ? [
@@ -190,10 +223,10 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
                     : null,
               ),
               child: Text(
-                value,
+                tr(value),
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: selected ? AppColors.primary : AppColors.secondaryText,
+                  color: selected ? _colors.primary : _colors.secondaryText,
                   fontSize: 12,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                 ),
@@ -210,12 +243,12 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
     decoration: _card(),
     child: Column(
       children: [
-        Text(
+        RichContent(
           _type == 'Short'
               ? widget.session!.result.shortSummary
               : widget.session!.result.detailedSummary,
-          style: const TextStyle(
-            color: AppColors.secondaryText,
+          style: TextStyle(
+            color: _colors.secondaryText,
             fontSize: 11,
             height: 1.4,
           ),
@@ -232,13 +265,13 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
                   height: 28,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEEF2FF),
+                    color: _colors.tint,
                     borderRadius: BorderRadius.circular(9),
                   ),
                   child: Text(
                     '${entry.key + 1}'.padLeft(2, '0'),
-                    style: const TextStyle(
-                      color: AppColors.primary,
+                    style: TextStyle(
+                      color: _colors.primary,
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
                     ),
@@ -246,10 +279,10 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
+                  child: RichContent(
                     entry.value,
-                    style: const TextStyle(
-                      color: AppColors.primaryText,
+                    style: TextStyle(
+                      color: _colors.text,
                       fontSize: 12,
                       height: 1.35,
                     ),
@@ -267,9 +300,9 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
     padding: const EdgeInsets.all(14),
     decoration: _card(),
     child: definitions.isEmpty
-        ? const Text(
-            'No definitions were identified in this document.',
-            style: TextStyle(color: AppColors.secondaryText, fontSize: 11),
+        ? Text(
+            tr('No definitions were identified in this document.'),
+            style: TextStyle(color: _colors.secondaryText, fontSize: 11),
           )
         : Column(
             children: definitions
@@ -279,20 +312,20 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        RichContent(
                           item.term,
-                          style: const TextStyle(
-                            color: AppColors.primary,
+                          style: TextStyle(
+                            color: _colors.primary,
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(width: 9),
                         Expanded(
-                          child: Text(
+                          child: RichContent(
                             item.definition,
-                            style: const TextStyle(
-                              color: AppColors.secondaryText,
+                            style: TextStyle(
+                              color: _colors.secondaryText,
                               fontSize: 11,
                               height: 1.35,
                             ),
@@ -323,7 +356,13 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
         extra: MaterialSession(result: result, filePath: session.filePath),
       );
     } catch (error) {
-      if (mounted) _notice(error.toString());
+      if (mounted) {
+        _notice(
+          error is StateError
+              ? error.message
+              : 'Could not generate notes. Please try again.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -332,7 +371,7 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
   Future<void> _showOptions() async {
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: _colors.surface,
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -340,17 +379,17 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
             ListTile(
               leading: Icon(
                 _saved ? Icons.bookmark : Icons.bookmark_outline,
-                color: AppColors.primary,
+                color: _colors.primary,
               ),
-              title: Text(_saved ? 'Saved summary' : 'Save summary'),
+              title: Text(_saved ? tr('Saved summary') : tr('Save summary')),
               onTap: () async {
                 Navigator.pop(sheetContext);
                 await _saveSummary();
               },
             ),
             ListTile(
-              leading: const Icon(Icons.refresh, color: AppColors.primary),
-              title: const Text('Regenerate summary'),
+              leading: Icon(Icons.refresh, color: _colors.primary),
+              title: Text(tr('Regenerate summary')),
               onTap: () {
                 Navigator.pop(sheetContext);
                 context.go(
@@ -371,25 +410,31 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
       await _controller.saveSummary(widget.session!.result, _type);
       if (!mounted) return;
       setState(() => _saved = true);
-      _notice('Summary saved.');
+      _notice('Summary saved. Find it in AI Tutor under Saved.', success: true);
     } catch (error) {
-      if (mounted) _notice(error.toString());
+      if (mounted) {
+        _notice(
+          error is StateError
+              ? error.message
+              : 'Could not save your study material. Please try again.',
+        );
+      }
     }
   }
 
-  void _notice(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void _notice(String text, {bool success = false}) =>
+      showNotice(context, text, success: success);
   ButtonStyle _actionStyle() => OutlinedButton.styleFrom(
     minimumSize: const Size.fromHeight(48),
-    foregroundColor: AppColors.primary,
-    side: const BorderSide(color: Color(0xFFDCE4F0)),
-    backgroundColor: Colors.white,
+    foregroundColor: _colors.primary,
+    side: BorderSide(color: _colors.border),
+    backgroundColor: _colors.surface,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
   );
   BoxDecoration _card() => BoxDecoration(
-    color: Colors.white,
+    color: _colors.surface,
     borderRadius: BorderRadius.circular(16),
-    border: Border.all(color: const Color(0xFFDCE4F0)),
+    border: Border.all(color: _colors.border),
     boxShadow: [
       BoxShadow(
         color: Colors.black.withValues(alpha: .035),
@@ -398,10 +443,10 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
       ),
     ],
   );
-}
 
-const _eyebrow = TextStyle(
-  color: AppColors.primary,
-  fontSize: 10,
-  fontWeight: FontWeight.w800,
-);
+  TextStyle get _eyebrow => TextStyle(
+    color: _colors.primary,
+    fontSize: 10,
+    fontWeight: FontWeight.w800,
+  );
+}

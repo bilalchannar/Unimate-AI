@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../l10n/tr.dart';
 import '../routes/app_routes.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 
 class AuthTabs extends StatelessWidget {
   const AuthTabs({required this.selectedSignIn, super.key});
@@ -12,16 +13,16 @@ class AuthTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 48,
+      height: 56,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: const Color(0xFFEDF2F7),
+        color: AppPalette.of(context).muted,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
-          _buildTab(context, 'Sign in', selectedSignIn, AppRoutes.login),
-          _buildTab(context, 'Sign up', !selectedSignIn, AppRoutes.signup),
+          _buildTab(context, tr('Sign in'), selectedSignIn, AppRoutes.login),
+          _buildTab(context, tr('Sign up'), !selectedSignIn, AppRoutes.signup),
         ],
       ),
     );
@@ -42,7 +43,9 @@ class AuthTabs extends StatelessWidget {
         child: Container(
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? Colors.white : Colors.transparent,
+            color: selected
+                ? AppPalette.of(context).surface
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(9),
             boxShadow: selected
                 ? [
@@ -56,7 +59,9 @@ class AuthTabs extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              color: selected ? AppColors.primary : AppColors.secondaryText,
+              color: selected
+                  ? AppPalette.of(context).primary
+                  : AppPalette.of(context).secondaryText,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             ),
           ),

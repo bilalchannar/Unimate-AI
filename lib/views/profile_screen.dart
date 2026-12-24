@@ -1,3 +1,6 @@
+import '../l10n/tr.dart';
+import '../widgets/app_notice.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -7,10 +10,12 @@ import '../controllers/planner_controller.dart';
 import '../models/attendance_model.dart';
 import '../models/student_model.dart';
 import '../services/academic_record_service.dart';
+import '../services/student_store.dart';
 import '../routes/app_routes.dart';
 
 import '../widgets/academic_header.dart';
 import '../widgets/main_bottom_navigation.dart';
+import '../widgets/name_text.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -24,6 +29,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   StudentModel? _student;
   List<AttendanceModel> _attendance = [];
   bool _loading = true;
+  bool _uploading = false;
   String? _error;
   double? _academicGpa;
   double? _academicCgpa;
@@ -32,12 +38,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+    StudentStore.changed.addListener(_load);
     _load();
+  }
+
+  @override
+  void dispose() {
+    StudentStore.changed.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _load() async {
     setState(() {
-      _loading = true;
+      _loading = _student == null;
       _error = null;
     });
     try {
@@ -48,38 +61,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final academic = await AcademicRecordService().load().catchError(
         (_) => <String, dynamic>{},
       );
-      _academicGpa =
-          (academic['semesterGpa'] as num?)?.toDouble() ?? _student?.gpa;
-      _academicCgpa =
-          (academic['estimatedCgpa'] as num?)?.toDouble() ?? _student?.cgpa;
-      if (_student == null) _error = 'Your student profile could not be found.';
+      _academicGpa = (academic['semesterGpa'] as num?)?.toDouble();
+      _academicCgpa = (academic['estimatedCgpa'] as num?)?.toDouble();
+      if (_student == null) {
+        _error = tr('Your student profile could not be found.');
+      }
     } catch (_) {
-      _error = 'Your profile could not be loaded. Check your connection and try again.';
+      _error = tr(
+        'Your profile could not be loaded. Check your connection and try again.',
+      );
     }
     if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _pickPhoto() async {
+    if (_uploading) return;
     XFile? image;
     try {
-      image = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 82,
-        maxWidth: 1200,
-      );
+      image = await ImagePicker().pickImage(source: ImageSource.gallery);
     } catch (_) {
       if (mounted) _message('Cannot access photos.');
       return;
     }
     if (image == null || !mounted) return;
-    final error = await _auth.uploadProfilePhoto(image.path);
+    setState(() => _uploading = true);
+    final error = await _auth.uploadProfilePhoto(image);
+    if (mounted) setState(() => _uploading = false);
     if (!mounted) return;
     if (error != null) {
       _message(error);
       return;
     }
-    _message('Profile photo updated.');
-    await _load();
+    _message('Profile photo updated.', success: true);
   }
 
   double? get _attendancePercent {
@@ -114,10 +127,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(_error!, textAlign: TextAlign.center),
+                          Text(tr(_error!), textAlign: TextAlign.center),
                           TextButton(
                             onPressed: _load,
-                            child: Text('Try again'),
+                            child: Text(tr('Try again')),
                           ),
                         ],
                       ),
@@ -128,25 +141,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: ListView(
                         padding: EdgeInsets.fromLTRB(20, 14, 20, 20),
                         children: [
-                          Text('STUDENT ACCOUNT', style: _eyebrow),
+                          Text(tr('STUDENT ACCOUNT'), style: _eyebrow),
                           SizedBox(height: 4),
-                          Text('Profile', style: _title),
+                          Text(tr('Profile'), style: _title),
                           SizedBox(height: 2),
                           Text(
-                            'Your academic record and personal details.',
+                            tr('Your academic record and personal details.'),
                             style: _subtitle,
                           ),
                           SizedBox(height: 16),
                           _profileCard(student!),
                           SizedBox(height: 16),
-                          Text('Academic overview', style: _section),
+                          Text(tr('Academic overview'), style: _section),
                           SizedBox(height: 8),
                           Row(
                             children: [
                               Expanded(
                                 child: _metric(
                                   Icons.trending_up,
-                                  'GPA',
+                                  tr('GPA'),
                                   _grade(_academicGpa),
                                 ),
                               ),
@@ -154,7 +167,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               Expanded(
                                 child: _metric(
                                   Icons.school_outlined,
-                                  'CGPA',
+                                  tr('CGPA'),
                                   _grade(_academicCgpa),
                                 ),
                               ),
@@ -162,7 +175,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               Expanded(
                                 child: _metric(
                                   Icons.check,
-                                  'Attendance',
+                                  tr('Attendance'),
                                   _attendancePercent == null
                                       ? '—'
                                       : '${_attendancePercent!.round()}%',
@@ -171,7 +184,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ],
                           ),
                           SizedBox(height: 16),
-                          Text('Academic details', style: _section),
+                          Text(tr('Academic details'), style: _section),
                           SizedBox(height: 8),
                           _details(student),
                           SizedBox(height: 14),
@@ -192,7 +205,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     SizedBox(width: 10),
                                     Expanded(
                                       child: Text(
-                                        'Settings',
+                                        tr('Settings'),
                                         style: TextStyle(
                                           fontWeight: FontWeight.w600,
                                         ),
@@ -212,7 +225,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             onPressed: () =>
                                 context.push(AppRoutes.gpaCalculator),
                             icon: Icon(Icons.calculate_outlined),
-                            label: Text('GPA / CGPA Calculator'),
+                            label: Text(tr('GPA / CGPA Calculator')),
                           ),
                         ],
                       ),
@@ -230,41 +243,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
     decoration: _card,
     child: Row(
       children: [
-        GestureDetector(
-          onTap: _pickPhoto,
-          child: Stack(
-            children: [
-              CircleAvatar(
-                radius: 32,
-                backgroundColor: _colors.primaryContainer,
-                backgroundImage: student.profilePhotoUrl.isNotEmpty
-                    ? NetworkImage(student.profilePhotoUrl)
-                    : null,
-                child: student.profilePhotoUrl.isEmpty
-                    ? Icon(
-                        Icons.person_outline,
-                        size: 31,
-                        color: _colors.primary,
-                      )
-                    : null,
-              ),
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  padding: EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: _colors.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.camera_alt_outlined,
-                    size: 12,
-                    color: _colors.surface,
+        Tooltip(
+          message: tr('Change profile photo'),
+          child: GestureDetector(
+            onTap: _pickPhoto,
+            child: Stack(
+              children: [
+                CircleAvatar(
+                  radius: 32,
+                  backgroundColor: _colors.primaryContainer,
+                  backgroundImage: student.profilePhotoUrl.isNotEmpty
+                      ? NetworkImage(student.profilePhotoUrl)
+                      : null,
+                  child: student.profilePhotoUrl.isEmpty
+                      ? Icon(
+                          Icons.person_outline,
+                          size: 31,
+                          color: _colors.primary,
+                        )
+                      : null,
+                ),
+                PositionedDirectional(
+                  end: 0,
+                  bottom: 0,
+                  child: Container(
+                    padding: EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: _colors.primary,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.camera_alt_outlined,
+                      size: 12,
+                      color: _colors.surface,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         SizedBox(width: 12),
@@ -272,30 +288,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                student.fullName.isEmpty ? 'Student' : student.fullName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              NameText(
+                student.fullName.isEmpty ? tr('Student') : student.fullName,
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
               ),
-              Text(
+              NameText(
                 student.degreeProgram.isEmpty
-                    ? 'Student'
+                    ? tr('Student')
                     : student.degreeProgram,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 12),
               ),
             ],
           ),
         ),
         TextButton.icon(
-          onPressed: () async {
-            await context.push('${AppRoutes.profileSetup}?edit=true');
-            if (mounted) _load();
-          },
+          onPressed: () => context.push('${AppRoutes.profileSetup}?edit=true'),
           icon: Icon(Icons.edit_outlined, size: 15),
-          label: Text('Edit'),
+          label: Text(tr('Edit')),
           style: TextButton.styleFrom(
             backgroundColor: _colors.primaryContainer,
             foregroundColor: _colors.primary,
@@ -338,22 +347,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
     decoration: _card,
     child: Column(
       children: [
+        _detail(Icons.mail_outline, tr('Email'), student.email),
+        Divider(height: 1),
         _detail(
           Icons.account_balance_outlined,
-          'University',
+          tr('University'),
           student.university,
         ),
         Divider(height: 1),
-        _detail(Icons.menu_book_outlined, 'Department', student.department),
+        _detail(
+          Icons.menu_book_outlined,
+          tr('Department'),
+          trOption(student.department),
+        ),
         Divider(height: 1),
         _detail(
           Icons.calendar_month_outlined,
-          'Semester',
-          student.currentSemester,
+          tr('Semester'),
+          trOption(student.currentSemester),
         ),
         if (student.studentId.isNotEmpty) ...[
           Divider(height: 1),
-          _detail(Icons.badge_outlined, 'Student ID', student.studentId),
+          _detail(Icons.badge_outlined, tr('Student ID'), student.studentId),
         ],
       ],
     ),
@@ -374,7 +389,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 11),
               ),
               Text(
-                value.isEmpty ? 'Not provided' : value,
+                value.isEmpty ? tr('Not provided') : value,
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               ),
             ],
@@ -386,9 +401,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   String _grade(double? value) =>
       value == null ? '—' : value.toStringAsFixed(2);
-  void _message(String value) =>
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(value)));
+  void _message(String value, {bool success = false}) =>
+      showNotice(context, value, success: success);
   BoxDecoration get _card => BoxDecoration(
     color: _colors.surface,
     borderRadius: BorderRadius.all(Radius.circular(15)),
@@ -401,7 +415,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     color: _colors.primary,
     fontSize: 11,
     fontWeight: FontWeight.w700,
-    letterSpacing: 1.2,
+    letterSpacing: trSpacing(1.2),
   );
   TextStyle get _title => TextStyle(
     color: _colors.onSurface,

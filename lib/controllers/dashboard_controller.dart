@@ -2,13 +2,13 @@ import '../services/academic_record_service.dart';
 import '../services/planner_service.dart';
 import '../models/planner_task_model.dart';
 import '../models/student_model.dart';
-import '../services/firebase_service.dart';
+import '../services/account_service.dart';
 
 class DashboardController {
-  DashboardController({FirebaseService? firebaseService})
-    : _firebaseService = firebaseService ?? FirebaseService();
+  DashboardController({AccountService? accountService})
+    : _accountService = accountService ?? AccountService();
 
-  final FirebaseService _firebaseService;
+  final AccountService _accountService;
 
   StudentModel? studentProfile;
   List<PlannerTaskModel> classes = [], deadlines = [];
@@ -16,14 +16,15 @@ class DashboardController {
   bool isLoading = true;
   String? errorMessage;
 
-  bool get hasCurrentUser => _firebaseService.currentUser != null;
+  bool get hasCurrentUser => _accountService.currentUser != null;
 
   String get studentName {
     final fullName = studentProfile?.fullName.trim() ?? '';
     if (fullName.isNotEmpty) return fullName.split(RegExp(r'\s+')).first;
 
-    final user = _firebaseService.currentUser;
-    final displayName = user?.displayName?.trim() ?? '';
+    final user = _accountService.currentUser;
+    final displayName =
+        (user?.userMetadata?['full_name'] as String?)?.trim() ?? '';
     if (displayName.isNotEmpty) return displayName.split(RegExp(r'\s+')).first;
 
     final emailName = user?.email?.split('@').first.trim() ?? '';
@@ -52,29 +53,21 @@ class DashboardController {
   Future<void> load() async {
     isLoading = true;
     errorMessage = null;
-    final user = _firebaseService.currentUser;
+    final user = _accountService.currentUser;
     if (user == null) {
       isLoading = false;
       return;
     }
 
     try {
-      studentProfile = await _firebaseService.getStudentProfile(user.uid);
+      studentProfile = await _accountService.getStudentProfile(user.id);
       if (studentProfile?.profileCompleted != true) return;
       warning = null;
       final planner = PlannerService();
       try {
         final tasks = await planner.getTasks();
         final now = DateTime.now();
-        classes = tasks
-            .where(
-              (t) =>
-                  t.taskType == 'Class' &&
-                  t.dueDate.year == now.year &&
-                  t.dueDate.month == now.month &&
-                  t.dueDate.day == now.day,
-            )
-            .toList();
+        classes = PlannerTaskModel.classesOn(now, tasks);
         deadlines = tasks
             .where((t) => t.taskType != 'Class' && !t.isCompleted)
             .toList();
@@ -96,6 +89,7 @@ class DashboardController {
       try {
         final data = await AcademicRecordService().load();
         studentProfile = studentProfile!.copyWith(
+          replaceGrades: true,
           gpa: (data['semesterGpa'] as num?)?.toDouble(),
           cgpa: (data['estimatedCgpa'] as num?)?.toDouble(),
         );

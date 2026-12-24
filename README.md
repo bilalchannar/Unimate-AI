@@ -19,6 +19,8 @@ flutter pub get
 flutter run --dart-define=APP_ENV=development --dart-define=DEV_API_BASE_URL=http://10.0.2.2:8000/api/v1
 ```
 
+For Chrome, the AI features need the backend on port 8001 and its CORS_ORIGINS set. Follow "Run in Chrome" in backend/README.md.
+
 For a physical Android device, use the development machine's reachable LAN address instead of `10.0.2.2`.
 
 ## Build
@@ -38,40 +40,41 @@ lib/
   controllers/  auth and screen logic
   models/       student profile data
   routes/       GoRouter configuration
-  services/     Firebase, API, notifications, and local preferences
+  services/     Supabase, API, notifications, and local preferences
   theme/        colors, text styles, and light/dark themes
   utils/        shared app constants and helpers
   views/        splash, login, signup, and dashboard placeholder
   widgets/      reusable input, button, and layout widgets
 ```
 
-`main.dart` initializes Firebase before opening the app. Views use `AuthController` for authentication actions and `FirebaseService` for Firebase calls. Routes are centralized in `routes/app_routes.dart`.
+`main.dart` initializes Supabase before opening the app. Views use `AuthController` for authentication actions and `AccountService` for Supabase Auth calls. Routes are centralized in `routes/app_routes.dart`.
 
 ## Dependencies
 
-GoRouter, Dio, SharedPreferences, Flutter Secure Storage, Flutter SVG, Intl, Firebase Core/Auth/Firestore/Messaging, Google Sign-In, Flutter Local Notifications, Connectivity Plus, Image Picker, File Picker, and Path Provider. Versions are resolved in `pubspec.lock` for the installed Flutter/Dart SDK.
+GoRouter, Dio, SharedPreferences, Flutter Secure Storage, Flutter SVG, Intl, Supabase Flutter, Google Sign-In, Flutter Local Notifications, Connectivity Plus, Image Picker, File Picker, Flutter Math Fork, and Path Provider. Versions are resolved in `pubspec.lock` for the installed Flutter/Dart SDK.
 
-## Firebase setup
+## Supabase setup
 
-Android is currently the configured target. The Android Firebase app file belongs at `android/app/google-services.json`; it is ignored by Git because it contains project configuration. The Gradle Google Services plugin is enabled and `main.dart` initializes Firebase from native Android configuration. This project file currently matches project `unimate-ai-afa8f` and application ID `com.unimateai.app`.
+The Android target is com.unimateai.app. The development project already has the schema. Apply supabase/records.sql once on a new project. Flutter and FastAPI must use the same SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY. Only publishable keys belong in the client.
 
-Before using authentication, enable **Email/Password** and **Google** providers in Firebase Authentication. From the project root run `cd android; .\gradlew signingReport` and add the debug SHA-1 and SHA-256 fingerprints in Firebase project settings. Then download the refreshed `google-services.json` into `android/app/`. Google Sign-In also needs the Web OAuth client ID provided by Firebase; pass it at run/build time as `--dart-define=GOOGLE_SERVER_CLIENT_ID=...`. The current config has no Google OAuth clients yet, so Google sign-in needs this Console setup before it can be tested.
+Keep email confirmation enabled. Allow com.unimateai.app://auth-callback in Auth URL Configuration. Open confirmation and password recovery emails on the Android device that requested them. Configure custom SMTP before distributing the app to external students. For native Google sign-in, enable Google in Supabase Auth and register the matching web and Android clients. Keep OAuth secrets in the provider dashboard.
 
-Firestore profile writes use `students/{uid}` and only create a profile when one does not exist. Review `firestore.rules` and publish those rules in the Firebase Console before enabling profile writes in a live app. The rules file is prepared locally and has not been deployed.
+The new_student trigger creates one profile at signup. All academic records use student_records keyed by owner_id, kind and record_id. RLS and the invoker-only merge function scope writes to the signed-in user. Private unimate-files paths start with the user ID. Profile images use signed links and PDFs download through the authenticated client. The old Firebase rules are historical and unused.
 
-To regenerate or validate configuration through FlutterFire CLI, install the Firebase CLI and FlutterFire CLI, sign in with the account that owns the project, then run:
-
-```powershell
-firebase login
-dart pub global activate flutterfire_cli
-flutterfire configure --project=unimate-ai-afa8f --platforms=android
-```
-
-Keep service-account keys and private credentials out of this repository. iOS is not currently configured.
+The optional live Flutter test expects UNIMATE_QA to point outside Git to a JSON array containing two disposable confirmed accounts with email and password fields. The first must be named UniMate QA. It modifies that profile and its avatar. Never point this test at personal accounts.
 
 ## Notifications
 
-`NotificationService` provides plugin initialization, permission request, and cancellation entry points. Android notification permission/channel behavior, timezone-aware scheduling, FCM delivery, foreground presentation, background handling, and tap-to-route behavior need target-device implementation and verification after Firebase project setup.
+`lib/services/reminders.dart` decides which reminders there are, and `NotificationService` keeps the device in step with them after every change to the planner, study plan, settings or account.
+
+- Assignments, quizzes and exams: 24, 12, 6, 2 and 1 hour before the deadline (on by default).
+- Study plan blocks: 10 minutes before. Classes: 15 minutes before (both off by default).
+
+Android delivers them while the app is closed. The iOS code is there but has not been tried on a device. Android asks for notification permission once a deadline exists; exact timing needs "Alarms & reminders", otherwise reminders can be a few minutes late. A browser cannot schedule notifications, so on the web they arrive while UniMate is open in a tab, and a reminder missed in between is shown on the next visit.
+
+## Languages
+
+The app is available in English, Urdu (right to left) and Roman Urdu. Wrap every text on screen in `tr('English text')` from `lib/l10n/tr.dart` and add it to `lib/l10n/urdu.dart` and `lib/l10n/roman_urdu.dart`; `test/translations_test.dart` fails if one is missing. Saved values such as task types stay in English and are translated when shown.
 
 ## Environment configuration
 

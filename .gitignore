@@ -24,3 +24,9 @@ service-account*.json
 .vscode/
 .DS_Store
 Thumbs.db
+backend/.venv/
+__pycache__/
+.pytest_cache/
+backend/*.json
+*.pyc
+*.pem

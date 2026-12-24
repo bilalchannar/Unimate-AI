@@ -1,3 +1,8 @@
+import '../l10n/tr.dart';
+import '../widgets/semester_label.dart';
+import '../widgets/app_notice.dart';
+import '../widgets/unimate_logo.dart';
+
 import 'package:flutter/material.dart';
 
 import '../controllers/courses_controller.dart';
@@ -5,7 +10,9 @@ import '../controllers/planner_controller.dart';
 import '../models/attendance_model.dart';
 import '../models/course_model.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
+import '../widgets/name_text.dart';
 
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key});
@@ -15,6 +22,7 @@ class AttendanceScreen extends StatefulWidget {
 }
 
 class _AttendanceScreenState extends State<AttendanceScreen> {
+  AppPalette get _colors => AppPalette.of(context);
   final _coursesController = CoursesController();
   final _controller = PlannerController();
   final _heldController = TextEditingController();
@@ -55,6 +63,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Future<void> _load() async {
+    if (!_loading) setState(() => _loading = true);
     await _coursesController.load();
     _courses = _coursesController.courses;
     if (_courses.isNotEmpty) {
@@ -79,7 +88,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       }
       _validationError = null;
     } catch (_) {
-      _validationError = 'Could not load attendance for this course.';
+      _validationError = tr('Could not load attendance for this course.');
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -97,9 +106,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final course = _selected;
     final calculations = _calculations;
     final current = _valid ? calculations.current : 0.0;
-    final below = _valid && current < _required;
+    final below = !_valid || _held == 0 || current < _required;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: _colors.background,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -107,37 +116,35 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             _brandHeader(),
             Expanded(
               child: _loading
-                  ? const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.primary,
-                      ),
+                  ? Center(
+                      child: CircularProgressIndicator(color: _colors.primary),
                     )
                   : ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 88),
                       children: [
-                        const Text(
-                          'ACADEMIC TOOLS',
+                        Text(
+                          tr('ACADEMIC TOOLS'),
                           style: TextStyle(
-                            color: AppColors.primary,
+                            color: _colors.primary,
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: .8,
+                            letterSpacing: trSpacing(.8),
                           ),
                         ),
                         const SizedBox(height: 4),
-                        const Text(
-                          'Attendance Calculator',
+                        Text(
+                          tr('Attendance Calculator'),
                           style: TextStyle(
-                            color: AppColors.primaryText,
+                            color: _colors.text,
                             fontSize: 27,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 2),
-                        const Text(
-                          'See how many classes you need to attend.',
+                        Text(
+                          tr('See how many classes you need to attend.'),
                           style: TextStyle(
-                            color: AppColors.secondaryText,
+                            color: _colors.secondaryText,
                             fontSize: 13,
                           ),
                         ),
@@ -171,7 +178,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                                         color: Colors.white,
                                       ),
                                     )
-                                  : const Text('Save attendance'),
+                                  : Text(tr('Save attendance')),
                             ),
                           ),
                           if (_validationError != null)
@@ -179,8 +186,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                               padding: const EdgeInsets.only(top: 8),
                               child: Text(
                                 _validationError!,
-                                style: const TextStyle(
-                                  color: AppColors.error,
+                                style: TextStyle(
+                                  color: _colors.error,
                                   fontSize: 12,
                                 ),
                               ),
@@ -199,65 +206,31 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   Widget _brandHeader() => Container(
     height: 64,
     padding: const EdgeInsets.symmetric(horizontal: 20),
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+    decoration: BoxDecoration(
+      color: _colors.surface,
+      border: Border(bottom: BorderSide(color: _colors.divider)),
     ),
     child: Row(
       children: [
-        Container(
-          width: 35,
-          height: 35,
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(11),
-          ),
-          child: const Icon(
-            Icons.school_outlined,
-            color: Colors.white,
-            size: 21,
-          ),
-        ),
+        const UniMateLogo(),
         const SizedBox(width: 9),
-        const Text(
-          'UniMate',
-          style: TextStyle(
-            color: AppColors.primaryText,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const Text(
-          ' AI',
-          style: TextStyle(
-            color: AppColors.primary,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        const UniMateWordmark(),
         const Spacer(),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: const Color(0xFFEEF2FF),
+            color: _colors.tint,
             borderRadius: BorderRadius.circular(18),
           ),
-          child: const Row(
+          child: Row(
             children: [
               Icon(
                 Icons.calendar_month_outlined,
-                color: AppColors.primary,
+                color: _colors.primary,
                 size: 13,
               ),
               SizedBox(width: 5),
-              Text(
-                'Semester 04',
-                style: TextStyle(
-                  color: AppColors.primary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              SemesterLabel(),
             ],
           ),
         ),
@@ -271,16 +244,17 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Class records',
+        Text(
+          tr('Class records'),
           style: TextStyle(
-            color: AppColors.primaryText,
+            color: _colors.text,
             fontSize: 19,
             fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: 7),
         DropdownButtonFormField<String>(
+          isExpanded: true,
           initialValue: course.courseId,
           decoration: const InputDecoration(
             isDense: true,
@@ -291,14 +265,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               .map(
                 (item) => DropdownMenuItem(
                   value: item.courseId,
-                  child: Text(
+                  child: NameText(
                     '${item.courseName} · ${item.courseCode}',
-                    style: const TextStyle(
-                      color: AppColors.primary,
+                    style: TextStyle(
+                      color: _colors.primary,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               )
@@ -313,20 +286,24 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         Row(
           children: [
             Expanded(
-              child: _numberInput(_heldController, 'Classes held', 'classes'),
+              child: _numberInput(
+                _heldController,
+                tr('Classes held'),
+                tr('classes'),
+              ),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: _numberInput(
                 _attendedController,
-                'Classes attended',
-                'classes',
+                tr('Classes attended'),
+                tr('classes'),
               ),
             ),
           ],
         ),
         const SizedBox(height: 10),
-        _numberInput(_requiredController, 'Required attendance', '%'),
+        _numberInput(_requiredController, tr('Required attendance'), '%'),
       ],
     ),
   );
@@ -340,8 +317,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     children: [
       Text(
         label,
-        style: const TextStyle(
-          color: AppColors.primaryText,
+        style: TextStyle(
+          color: _colors.text,
           fontSize: 11,
           fontWeight: FontWeight.w600,
         ),
@@ -353,23 +330,20 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         decoration: InputDecoration(
           isDense: true,
           filled: true,
-          fillColor: const Color(0xFFF8FAFC),
+          fillColor: _colors.background,
           suffixText: suffix,
-          suffixStyle: const TextStyle(
-            color: AppColors.secondaryText,
-            fontSize: 10,
-          ),
+          suffixStyle: TextStyle(color: _colors.secondaryText, fontSize: 10),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 10,
             vertical: 10,
           ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFDCE4F0)),
+            borderSide: BorderSide(color: _colors.border),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFDCE4F0)),
+            borderSide: BorderSide(color: _colors.border),
           ),
         ),
       ),
@@ -388,25 +362,25 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'Current attendance',
+                tr('Current attendance'),
                 style: TextStyle(
-                  color: AppColors.secondaryText,
+                  color: _colors.secondaryText,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ),
-            const Text(
-              'Required',
-              style: TextStyle(color: AppColors.secondaryText, fontSize: 10),
+            Text(
+              tr('Required'),
+              style: TextStyle(color: _colors.secondaryText, fontSize: 10),
             ),
             const SizedBox(width: 8),
             Text(
               '$_required%',
-              style: const TextStyle(
-                color: AppColors.primary,
+              style: TextStyle(
+                color: _colors.primary,
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
               ),
@@ -416,8 +390,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         const SizedBox(height: 2),
         Text(
           _held == 0 ? '—' : '${current.toStringAsFixed(1)}%',
-          style: const TextStyle(
-            color: AppColors.primaryText,
+          style: TextStyle(
+            color: _colors.text,
             fontSize: 29,
             height: 1.1,
             fontWeight: FontWeight.w700,
@@ -429,13 +403,16 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         Row(
           children: [
             Expanded(
-              child: _metric(calculations.allowedAbsences, 'Allowed absences'),
+              child: _metric(
+                calculations.allowedAbsences,
+                tr('Allowed absences'),
+              ),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: _metric(
                 calculations.classesToRecover,
-                'Classes to recover',
+                tr('Classes to recover'),
               ),
             ),
           ],
@@ -456,27 +433,25 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               children: [
                 Container(
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE8EEF5),
+                    color: _colors.track,
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
                 Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   child: Container(
                     width: actual,
                     decoration: BoxDecoration(
-                      color: below
-                          ? const Color(0xFFF59E0B)
-                          : AppColors.success,
+                      color: below ? const Color(0xFFF59E0B) : _colors.success,
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
                 ),
-                Positioned(
-                  left: (req - 1.5).clamp(0.0, width - 3),
+                PositionedDirectional(
+                  start: (req - 1.5).clamp(0.0, width - 3),
                   top: 0,
                   bottom: 0,
-                  child: Container(width: 3, color: AppColors.primary),
+                  child: Container(width: 3, color: _colors.primary),
                 ),
               ],
             ),
@@ -487,7 +462,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   Widget _metric(int value, String label) => Container(
     padding: const EdgeInsets.all(9),
     decoration: BoxDecoration(
-      color: const Color(0xFFF1F5F9),
+      color: _colors.muted,
       borderRadius: BorderRadius.circular(12),
     ),
     child: Column(
@@ -495,15 +470,15 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       children: [
         Text(
           value < 0 ? '—' : '$value',
-          style: const TextStyle(
-            color: AppColors.primaryText,
+          style: TextStyle(
+            color: _colors.text,
             fontSize: 21,
             fontWeight: FontWeight.w700,
           ),
         ),
         Text(
           label,
-          style: const TextStyle(color: AppColors.secondaryText, fontSize: 10),
+          style: TextStyle(color: _colors.secondaryText, fontSize: 10),
         ),
       ],
     ),
@@ -516,9 +491,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   ) => Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: below ? const Color(0xFFFFFBEB) : const Color(0xFFF0FDF4),
+      color: below
+          ? _colors.pick(0xFFFFFBEB, 0xFF33260F)
+          : _colors.pick(0xFFF0FDF4, 0xFF12301F),
       border: Border.all(
-        color: below ? const Color(0xFFFCD34D) : const Color(0xFFBBF7D0),
+        color: below
+            ? _colors.pick(0xFFFCD34D, 0xFF8A5A14)
+            : _colors.pick(0xFFBBF7D0, 0xFF1F6B3F),
       ),
       borderRadius: BorderRadius.circular(15),
     ),
@@ -527,7 +506,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       children: [
         Icon(
           below ? Icons.warning_amber_outlined : Icons.check_circle_outline,
-          color: below ? const Color(0xFFB45309) : AppColors.success,
+          color: below ? _colors.pick(0xFFB45309, 0xFFFBBF24) : _colors.success,
           size: 18,
         ),
         const SizedBox(width: 9),
@@ -536,13 +515,15 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                below
-                    ? 'Below the $_required% requirement'
-                    : 'Attendance requirement met',
+                !_valid || _held == 0
+                    ? tr('Enter valid class records')
+                    : below
+                    ? tr('Below the {n}% requirement', {'n': _required})
+                    : tr('Attendance requirement met'),
                 style: TextStyle(
                   color: below
-                      ? const Color(0xFF92400E)
-                      : const Color(0xFF166534),
+                      ? _colors.pick(0xFF92400E, 0xFFFCD34D)
+                      : _colors.pick(0xFF166534, 0xFF86EFAC),
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
@@ -550,16 +531,25 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               const SizedBox(height: 5),
               Text(
                 _held == 0
-                    ? 'Enter your class records to calculate attendance.'
+                    ? tr('Enter your class records to calculate attendance.')
                     : below
                     ? calculations.classesToRecover < 0
-                          ? 'Past absences make 100% attendance impossible.'
-                          : 'Attend your next ${calculations.classesToRecover} classes in a row to reach $_required%.'
-                    : 'You can miss ${calculations.allowedAbsences} more classes while meeting your requirement.',
+                          ? tr('Past absences make 100% attendance impossible.')
+                          : tr(
+                              'Attend your next {n} classes in a row to reach {percent}%.',
+                              {
+                                'n': calculations.classesToRecover,
+                                'percent': _required,
+                              },
+                            )
+                    : tr(
+                        'You can miss {n} more classes while meeting your requirement.',
+                        {'n': calculations.allowedAbsences},
+                      ),
                 style: TextStyle(
                   color: below
-                      ? const Color(0xFF92400E)
-                      : const Color(0xFF166534),
+                      ? _colors.pick(0xFF92400E, 0xFFFCD34D)
+                      : _colors.pick(0xFF166534, 0xFF86EFAC),
                   fontSize: 11,
                 ),
               ),
@@ -573,23 +563,34 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   Widget _emptyCourses() => Container(
     padding: const EdgeInsets.all(20),
     decoration: _cardDecoration(),
-    child: const Text(
-      'Add a course before recording attendance.',
-      textAlign: TextAlign.center,
-      style: TextStyle(color: AppColors.secondaryText, fontSize: 13),
+    child: Column(
+      children: [
+        Text(
+          tr(
+            _coursesController.errorMessage ??
+                'Add a course before recording attendance.',
+          ),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: _colors.secondaryText, fontSize: 13),
+        ),
+        if (_coursesController.errorMessage != null)
+          TextButton(onPressed: _load, child: Text(tr('Try again'))),
+      ],
     ),
   );
 
   Future<void> _save() async {
     final course = _selected;
     if (course == null) return;
-    if (_held < 0 ||
+    if (_held <= 0 ||
         _attended < 0 ||
         _attended > _held ||
         _required < 1 ||
         _required > 100) {
       setState(
-        () => _validationError = 'Enter valid values: attended cannot exceed held and required attendance must be 1–100%.',
+        () => _validationError = tr(
+          'Enter at least one class. Attended cannot exceed held. Required attendance must be 1–100%.',
+        ),
       );
       return;
     }
@@ -613,15 +614,16 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       _validationError = error;
     });
     if (error == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Attendance saved.')));
+      showNotice(context, 'Attendance saved.', success: true);
+    } else {
+      showNotice(context, error);
     }
   }
 
   BoxDecoration _cardDecoration() => BoxDecoration(
-    color: Colors.white,
+    color: _colors.surface,
     borderRadius: BorderRadius.circular(16),
-    border: Border.all(color: const Color(0xFFDCE4F0)),
+    border: Border.all(color: _colors.border),
     boxShadow: [
       BoxShadow(
         color: Colors.black.withValues(alpha: .035),

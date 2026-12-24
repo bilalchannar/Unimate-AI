@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
+import 'unimate_logo.dart';
 
-import '../theme/app_colors.dart';
+import 'package:flutter/material.dart';
 
 class AuthHeader extends StatelessWidget {
   const AuthHeader({super.key});
@@ -9,18 +9,10 @@ class AuthHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: const Icon(Icons.menu_book_rounded, color: Colors.white),
-        ),
+        const UniMateLogo(),
         const SizedBox(width: 10),
         Text(
-          'UniMate AI',
+          'UniMate',
           style: Theme.of(context).textTheme.titleMedium
               ?.copyWith(fontWeight: FontWeight.w700),
         ),

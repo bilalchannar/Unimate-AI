@@ -1,3 +1,8 @@
+import '../l10n/tr.dart';
+import '../services/notification_service.dart';
+import '../widgets/app_notice.dart';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -15,8 +20,12 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends State<SettingsScreen>
+    with WidgetsBindingObserver {
   final _auth = AuthController();
+  final _notifications = NotificationService.instance;
+  NotificationAccess? _access;
+  bool _mayBeLate = false;
   StudentModel? _student;
   bool _loggingOut = false;
 
@@ -24,13 +33,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+    _checkAccess();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // The student may be back from the phone's notification settings.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkAccess();
+  }
+
+  Future<void> _checkAccess() async {
+    final access = await _notifications.access();
+    final late = await _notifications.mayBeLate();
+    if (mounted) {
+      setState(() {
+        _access = access;
+        _mayBeLate = late;
+      });
+    }
+  }
+
+  Future<void> _allowNotifications() async {
+    final granted = await _notifications.requestAccess();
+    await _checkAccess();
+    if (!granted && mounted && kIsWeb) {
+      _message(
+        'Notifications are blocked. Allow them for this site in your browser settings.',
+      );
+    }
+  }
+
+  Future<void> _setReminder(Future<void> action, bool on) async {
+    await _saveSetting(action);
+    if (on && _access == NotificationAccess.notGranted) {
+      await _allowNotifications();
+    }
   }
 
   Future<void> _load() async {
     try {
       _student = await _auth.loadCurrentStudentProfile();
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        showNotice(
+          context,
+          'Could not load your profile settings. Check your connection and retry.',
+        );
+      }
+    }
     if (mounted) setState(() {});
   }
 
@@ -38,18 +96,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final approved = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Log out?'),
-        content: const Text(
-          'You will need to sign in again to access your account.',
+        title: Text(tr('Log out?')),
+        content: Text(
+          tr('You will need to sign in again to access your account.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Log out'),
+            child: Text(tr('Log out')),
           ),
         ],
       ),
@@ -58,7 +116,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _loggingOut = true);
     try {
       await _auth.signOut();
-      if (mounted) context.go(AppRoutes.login);
+      if (mounted) {
+        _message('Signed out.', success: true);
+        context.go(AppRoutes.login);
+      }
     } catch (_) {
       if (mounted) {
         setState(() => _loggingOut = false);
@@ -74,34 +135,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(18),
               child: Text(
-                'App language',
+                tr('App language'),
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
               ),
             ),
             for (final language in ['English', 'Urdu', 'Roman Urdu'])
               ListTile(
-                title: Text(language),
+                title: Text(language == 'Urdu' ? 'اردو' : language),
                 trailing: AppPreferences.instance.language == language
                     ? const Icon(Icons.check, color: AppColors.primary)
                     : null,
                 onTap: () => Navigator.pop(context, language),
               ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 0, 20, 16),
-              child: Text(
-                'The app interface is currently available in English. This choice is saved for future localization.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.secondaryText, fontSize: 12),
-              ),
-            ),
+            const SizedBox(height: 12),
           ],
         ),
       ),
     );
-    if (chosen != null) await AppPreferences.instance.setLanguage(chosen);
+    if (chosen != null) {
+      await _saveSetting(AppPreferences.instance.setLanguage(chosen));
+    }
   }
 
   @override
@@ -118,16 +174,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: ListView(
                 padding: EdgeInsets.fromLTRB(20, 14, 20, 20),
                 children: [
-                  Text('STUDENT ACCOUNT', style: _eyebrow),
+                  Text(tr('STUDENT ACCOUNT'), style: _eyebrow),
                   SizedBox(height: 4),
-                  Text('Settings', style: _title),
+                  Text(tr('Settings'), style: _title),
                   SizedBox(height: 2),
                   Text(
-                    'Choose how UniMate AI works for you.',
+                    tr('Choose how UniMate AI works for you.'),
                     style: _subtitle,
                   ),
                   SizedBox(height: 18),
-                  Text('Appearance', style: _section),
+                  ListTile(
+                    leading: const Icon(Icons.lock_outline),
+                    title: Text(tr('Change password')),
+                    onTap: () => context.push(AppRoutes.resetPassword),
+                  ),
+                  Text(tr('Appearance'), style: _section),
                   SizedBox(height: 8),
                   Container(
                     padding: EdgeInsets.all(11),
@@ -136,7 +197,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'App theme',
+                          tr('App theme'),
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -154,12 +215,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               _themeOption(
                                 ThemeMode.light,
                                 Icons.wb_sunny_outlined,
-                                'Light',
+                                tr('Light'),
                               ),
                               _themeOption(
                                 ThemeMode.dark,
                                 Icons.dark_mode_outlined,
-                                'Dark',
+                                tr('Dark'),
                               ),
                             ],
                           ),
@@ -168,7 +229,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   SizedBox(height: 18),
-                  Text('Reminders', style: _section),
+                  Text(tr('Reminders'), style: _section),
                   SizedBox(height: 8),
                   Container(
                     padding: EdgeInsets.symmetric(horizontal: 12),
@@ -177,34 +238,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         _toggle(
                           Icons.notifications_none,
-                          'Deadline alerts',
-                          'Assignments, quizzes and exams',
+                          tr('Deadline alerts'),
+                          tr(
+                            '24, 12, 6, 2 and 1 hour before assignments, quizzes and exams',
+                          ),
                           AppPreferences.instance.deadlineAlerts,
-                          AppPreferences.instance.setDeadlineAlerts,
+                          (value) => _setReminder(
+                            AppPreferences.instance.setDeadlineAlerts(value),
+                            value,
+                          ),
                         ),
                         Divider(height: 1),
                         _toggle(
                           Icons.calendar_month_outlined,
-                          'Study plan nudges',
-                          'Reminders before study blocks',
+                          tr('Study plan nudges'),
+                          tr('10 minutes before each study block'),
                           AppPreferences.instance.studyPlanNudges,
-                          AppPreferences.instance.setStudyPlanNudges,
+                          (value) => _setReminder(
+                            AppPreferences.instance.setStudyPlanNudges(value),
+                            value,
+                          ),
+                        ),
+                        Divider(height: 1),
+                        _toggle(
+                          Icons.school_outlined,
+                          tr('Class reminders'),
+                          tr('15 minutes before each class'),
+                          AppPreferences.instance.classReminders,
+                          (value) => _setReminder(
+                            AppPreferences.instance.setClassReminders(value),
+                            value,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  Padding(
-                    padding: EdgeInsets.only(top: 7),
-                    child: Text(
-                      'Reminder preferences are saved, but scheduled notifications are not enabled yet.',
-                      style: TextStyle(
-                        color: _colors.onSurfaceVariant,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ),
+                  _notificationStatus(),
                   SizedBox(height: 18),
-                  Text('Language', style: _section),
+                  Text(tr('Language'), style: _section),
                   SizedBox(height: 8),
                   Material(
                     color: _colors.surface,
@@ -224,7 +295,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             SizedBox(width: 11),
                             Expanded(
                               child: Text(
-                                'App language',
+                                tr('App language'),
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
@@ -232,7 +303,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                             ),
                             Text(
-                              AppPreferences.instance.language,
+                              AppPreferences.instance.language == 'Urdu'
+                                  ? 'اردو'
+                                  : AppPreferences.instance.language,
                               style: TextStyle(
                                 color: _colors.onSurfaceVariant,
                                 fontSize: 12,
@@ -259,7 +332,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : Icon(Icons.logout, size: 17),
-                      label: Text('Log out'),
+                      label: Text(tr('Log out')),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: _colors.onErrorContainer,
                         backgroundColor: _colors.errorContainer,
@@ -280,11 +353,60 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ),
   );
 
+  Widget _notificationStatus() {
+    final (text, action, onPressed) = switch (_access) {
+      null => ('', null, null),
+      NotificationAccess.unsupported => (
+        tr(
+          'Notifications are not available here. Reminders still show inside the app.',
+        ),
+        null,
+        null,
+      ),
+      NotificationAccess.notGranted => (
+        tr('Notifications are turned off for UniMate.'),
+        tr('Allow notifications'),
+        _allowNotifications,
+      ),
+      NotificationAccess.granted when kIsWeb => (
+        tr(
+          'Reminders arrive while UniMate is open in this browser. The Android app also delivers them when it is closed.',
+        ),
+        null,
+        null,
+      ),
+      NotificationAccess.granted when _mayBeLate => (
+        tr('Your phone may deliver reminders a few minutes late.'),
+        tr('Allow exact timing'),
+        _notifications.allowExactTiming,
+      ),
+      NotificationAccess.granted => (
+        tr('Reminders arrive even when the app is closed.'),
+        null,
+        null,
+      ),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: 7),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            text,
+            style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 11),
+          ),
+          if (action != null)
+            TextButton(onPressed: onPressed, child: Text(action)),
+        ],
+      ),
+    );
+  }
+
   Widget _themeOption(ThemeMode mode, IconData icon, String title) {
     final selected = AppPreferences.instance.themeMode == mode;
     return Expanded(
       child: InkWell(
-        onTap: () => AppPreferences.instance.setThemeMode(mode),
+        onTap: () => _saveSetting(AppPreferences.instance.setThemeMode(mode)),
         borderRadius: BorderRadius.circular(10),
         child: Container(
           padding: EdgeInsets.symmetric(vertical: 10),
@@ -311,7 +433,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               if (selected)
                 Padding(
-                  padding: EdgeInsets.only(left: 4),
+                  padding: EdgeInsetsDirectional.only(start: 4),
                   child: Icon(Icons.check, size: 14, color: _colors.primary),
                 ),
             ],
@@ -329,36 +451,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ValueChanged<bool> onChanged,
   ) => Padding(
     padding: EdgeInsets.symmetric(vertical: 7),
-    child: Row(
-      children: [
-        Icon(icon, color: _colors.primary, size: 20),
-        SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-              ),
-              Text(
-                subtitle,
-                style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 11),
-              ),
-            ],
+    child: MergeSemantics(
+      child: Row(
+        children: [
+          Icon(icon, color: _colors.primary, size: 20),
+          SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    color: _colors.onSurfaceVariant,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        Switch.adaptive(
-          value: value,
-          onChanged: onChanged,
-          activeTrackColor: _colors.primary,
-        ),
-      ],
+          Switch.adaptive(
+            value: value,
+            onChanged: onChanged,
+            activeTrackColor: _colors.primary,
+          ),
+        ],
+      ),
     ),
   );
-  void _message(String value) =>
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(value)));
+  Future<void> _saveSetting(Future<void> action) async {
+    try {
+      await action;
+      if (mounted) _message('Settings saved.', success: true);
+    } catch (_) {
+      if (mounted) _message('Could not save settings. Try again.');
+    }
+  }
+
+  void _message(String value, {bool success = false}) =>
+      showNotice(context, value, success: success);
   BoxDecoration get _card => BoxDecoration(
     color: _colors.surface,
     borderRadius: BorderRadius.all(Radius.circular(14)),
@@ -368,7 +503,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     color: _colors.primary,
     fontSize: 11,
     fontWeight: FontWeight.w700,
-    letterSpacing: 1.2,
+    letterSpacing: trSpacing(1.2),
   );
   TextStyle get _title => TextStyle(
     color: _colors.onSurface,

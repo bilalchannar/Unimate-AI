@@ -1,11 +1,17 @@
+import '../l10n/tr.dart';
+import '../widgets/icon_label.dart';
+import '../widgets/semester_label.dart';
+import '../widgets/unimate_logo.dart';
+
 import 'package:flutter/material.dart';
 
 import '../controllers/courses_controller.dart';
 import '../controllers/quiz_controller.dart';
 import '../models/course_model.dart';
 import '../models/quiz_model.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
+import '../widgets/name_text.dart';
 
 class ExamReportScreen extends StatefulWidget {
   const ExamReportScreen({super.key});
@@ -14,6 +20,7 @@ class ExamReportScreen extends StatefulWidget {
 }
 
 class _ExamReportScreenState extends State<ExamReportScreen> {
+  AppPalette get _colors => AppPalette.of(context);
   final _coursesController = CoursesController();
   final _quizController = QuizController();
   List<CourseModel> _courses = [];
@@ -40,7 +47,7 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
   Widget build(BuildContext context) {
     final readiness = _readiness;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: _colors.background,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -48,41 +55,43 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
             _brandHeader(),
             Expanded(
               child: _loading
-                  ? const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.primary,
-                      ),
+                  ? Center(
+                      child: CircularProgressIndicator(color: _colors.primary),
                     )
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
                       children: [
-                        const Text('EXAM PREPARATION', style: _eyebrow),
+                        Text(tr('EXAM PREPARATION'), style: _eyebrow),
                         const SizedBox(height: 4),
-                        const Text('Exam Preparation Report', style: _title),
+                        Text(tr('Exam Preparation Report'), style: _title),
                         const SizedBox(height: 2),
-                        const Text(
-                          'Your readiness for the upcoming finals.',
+                        Text(
+                          tr('Your readiness for the upcoming finals.'),
                           style: _subtitle,
                         ),
                         const SizedBox(height: 15),
                         _readinessCard(readiness),
                         const SizedBox(height: 16),
-                        const Text('Topic snapshot', style: _section),
+                        Text(tr('Topic snapshot'), style: _section),
                         const SizedBox(height: 8),
                         _topicSnapshot(),
                         const SizedBox(height: 17),
                         Row(
                           children: [
-                            const Expanded(
+                            Expanded(
                               child: Text(
-                                'Course preparation',
+                                tr('Course preparation'),
                                 style: _section,
                               ),
                             ),
                             Text(
-                              '${_courses.length} courses',
-                              style: const TextStyle(
-                                color: AppColors.secondaryText,
+                              trCount(
+                                _courses.length,
+                                '{n} course',
+                                '{n} courses',
+                              ),
+                              style: TextStyle(
+                                color: _colors.secondaryText,
                                 fontSize: 10,
                               ),
                             ),
@@ -91,7 +100,9 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
                         const SizedBox(height: 8),
                         if (_courses.isEmpty)
                           _empty(
-                            'Add courses and complete quizzes to build your preparation report.',
+                            tr(
+                              'Add courses and complete quizzes to build your preparation report.',
+                            ),
                           )
                         else
                           Wrap(
@@ -112,65 +123,31 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
   Widget _brandHeader() => Container(
     height: 64,
     padding: const EdgeInsets.symmetric(horizontal: 20),
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+    decoration: BoxDecoration(
+      color: _colors.surface,
+      border: Border(bottom: BorderSide(color: _colors.divider)),
     ),
     child: Row(
       children: [
-        Container(
-          width: 35,
-          height: 35,
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(11),
-          ),
-          child: const Icon(
-            Icons.school_outlined,
-            color: Colors.white,
-            size: 21,
-          ),
-        ),
+        const UniMateLogo(),
         const SizedBox(width: 9),
-        const Text(
-          'UniMate',
-          style: TextStyle(
-            color: AppColors.primaryText,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const Text(
-          ' AI',
-          style: TextStyle(
-            color: AppColors.primary,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        const UniMateWordmark(),
         const Spacer(),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: const Color(0xFFEEF2FF),
+            color: _colors.tint,
             borderRadius: BorderRadius.circular(18),
           ),
-          child: const Row(
+          child: Row(
             children: [
               Icon(
                 Icons.calendar_month_outlined,
-                color: AppColors.primary,
+                color: _colors.primary,
                 size: 13,
               ),
               SizedBox(width: 5),
-              Text(
-                'Semester 04',
-                style: TextStyle(
-                  color: AppColors.primary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              SemesterLabel(),
             ],
           ),
         ),
@@ -191,20 +168,20 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Overall readiness',
+                  Text(
+                    tr('Overall readiness'),
                     style: TextStyle(
-                      color: AppColors.primaryText,
+                      color: _colors.text,
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 5),
                   if (readiness == null)
-                    const Text(
-                      'Insufficient quiz data',
+                    Text(
+                      tr('Insufficient quiz data'),
                       style: TextStyle(
-                        color: AppColors.secondaryText,
+                        color: _colors.secondaryText,
                         fontSize: 11,
                       ),
                     )
@@ -216,16 +193,18 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: readiness >= 70
-                            ? const Color(0xFFF0FDF4)
-                            : const Color(0xFFFFF7ED),
+                            ? _colors.pick(0xFFF0FDF4, 0xFF12301F)
+                            : _colors.pick(0xFFFFF7ED, 0xFF33260F),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text(
-                        readiness >= 70 ? '● On track' : '● Needs attention',
+                      child: IconLabel.dot(
+                        readiness >= 70
+                            ? tr('On track')
+                            : tr('Needs attention'),
                         style: TextStyle(
                           color: readiness >= 70
-                              ? AppColors.success
-                              : const Color(0xFFB45309),
+                              ? _colors.success
+                              : _colors.pick(0xFFB45309, 0xFFFBBF24),
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
                         ),
@@ -234,10 +213,10 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
                   const SizedBox(height: 6),
                   Text(
                     readiness == null
-                        ? 'Complete a quiz to calculate readiness.'
-                        : 'Based on submitted quiz results.',
-                    style: const TextStyle(
-                      color: AppColors.secondaryText,
+                        ? tr('Complete a quiz to calculate readiness.')
+                        : tr('Based on submitted quiz results.'),
+                    style: TextStyle(
+                      color: _colors.secondaryText,
                       fontSize: 11,
                     ),
                   ),
@@ -246,17 +225,17 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
             ),
           ],
         ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(vertical: 12),
-          child: Divider(height: 1, color: Color(0xFFDCE4F0)),
+          child: Divider(height: 1, color: _colors.border),
         ),
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'Quiz accuracy',
+                tr('Quiz accuracy'),
                 style: TextStyle(
-                  color: AppColors.primaryText,
+                  color: _colors.text,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -264,8 +243,8 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
             ),
             Text(
               readiness == null ? '—' : '${readiness.round()}%',
-              style: const TextStyle(
-                color: AppColors.primary,
+              style: TextStyle(
+                color: _colors.primary,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -274,15 +253,17 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
         const SizedBox(height: 7),
         LinearProgressIndicator(
           value: (readiness ?? 0) / 100,
-          color: AppColors.primary,
-          backgroundColor: const Color(0xFFEAF0F6),
+          color: _colors.primary,
+          backgroundColor: _colors.track,
           minHeight: 5,
           borderRadius: BorderRadius.circular(5),
         ),
         const SizedBox(height: 5),
         Text(
-          '${_attempts.length} quiz attempts · syllabus completion data unavailable',
-          style: const TextStyle(color: AppColors.secondaryText, fontSize: 10),
+          tr('{n} quiz attempts · syllabus completion data unavailable', {
+            'n': _attempts.length,
+          }),
+          style: TextStyle(color: _colors.secondaryText, fontSize: 10),
         ),
       ],
     ),
@@ -303,7 +284,7 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
       }
     }
     if (counts.isEmpty) {
-      return _empty('Topic performance will appear after your first quiz.');
+      return _empty(tr('Topic performance will appear after your first quiz.'));
     }
     final topics =
         counts.entries
@@ -326,16 +307,21 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: isWeak ? const Color(0xFFFFF1F2) : const Color(0xFFF0FDF4),
+            color: isWeak
+                ? _colors.pick(0xFFFFF1F2, 0xFF3B1820)
+                : _colors.pick(0xFFF0FDF4, 0xFF12301F),
             borderRadius: BorderRadius.circular(13),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                isWeak ? 'ⓘ Weak topic' : '✓ Strong topic',
+              IconLabel(
+                isWeak ? tr('Weak topic') : tr('Strong topic'),
+                icon: isWeak ? Icons.info_outline : Icons.check,
                 style: TextStyle(
-                  color: isWeak ? AppColors.error : const Color(0xFF15803D),
+                  color: isWeak
+                      ? _colors.error
+                      : _colors.pick(0xFF15803D, 0xFF4ADE80),
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
                 ),
@@ -345,16 +331,18 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.primaryText,
+                style: TextStyle(
+                  color: _colors.text,
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               Text(
-                '${accuracy.round()}% quiz accuracy',
+                tr('{n}% quiz accuracy', {'n': accuracy.round()}),
                 style: TextStyle(
-                  color: isWeak ? AppColors.error : const Color(0xFF15803D),
+                  color: isWeak
+                      ? _colors.error
+                      : _colors.pick(0xFF15803D, 0xFF4ADE80),
                   fontSize: 10,
                 ),
               ),
@@ -386,15 +374,15 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
           children: [
             Row(
               children: [
-                const Icon(Icons.bar_chart, color: AppColors.primary, size: 16),
+                Icon(Icons.bar_chart, color: _colors.primary, size: 16),
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
                     course.courseCode,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.primary,
+                    style: TextStyle(
+                      color: _colors.primary,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
@@ -403,12 +391,11 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
               ],
             ),
             const SizedBox(height: 6),
-            Text(
+            NameText(
               course.courseName,
               maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppColors.primaryText,
+              style: TextStyle(
+                color: _colors.text,
                 fontSize: 13,
                 height: 1.15,
                 fontWeight: FontWeight.w700,
@@ -417,30 +404,24 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
             const SizedBox(height: 7),
             Text(
               accuracy == null
-                  ? 'No quiz data yet'
-                  : 'Quiz accuracy  ${accuracy.round()}%',
-              style: const TextStyle(
-                color: AppColors.secondaryText,
-                fontSize: 10,
-              ),
+                  ? tr('No quiz data yet')
+                  : tr('{n}% quiz accuracy', {'n': accuracy.round()}),
+              style: TextStyle(color: _colors.secondaryText, fontSize: 10),
             ),
             const SizedBox(height: 5),
             LinearProgressIndicator(
               value: (accuracy ?? 0) / 100,
-              color: AppColors.primary,
-              backgroundColor: const Color(0xFFEAF0F6),
+              color: _colors.primary,
+              backgroundColor: _colors.track,
               minHeight: 4,
               borderRadius: BorderRadius.circular(4),
             ),
             const SizedBox(height: 5),
             Text(
               accuracy == null
-                  ? 'Topic completion unavailable'
-                  : '$questions questions attempted',
-              style: const TextStyle(
-                color: AppColors.secondaryText,
-                fontSize: 9,
-              ),
+                  ? tr('Topic completion unavailable')
+                  : tr('{n} questions attempted', {'n': questions}),
+              style: TextStyle(color: _colors.secondaryText, fontSize: 9),
             ),
           ],
         ),
@@ -453,13 +434,13 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
     decoration: _card(),
     child: Text(
       text,
-      style: const TextStyle(color: AppColors.secondaryText, fontSize: 11),
+      style: TextStyle(color: _colors.secondaryText, fontSize: 11),
     ),
   );
   BoxDecoration _card() => BoxDecoration(
-    color: Colors.white,
+    color: _colors.surface,
     borderRadius: BorderRadius.circular(16),
-    border: Border.all(color: const Color(0xFFDCE4F0)),
+    border: Border.all(color: _colors.border),
     boxShadow: [
       BoxShadow(
         color: Colors.black.withValues(alpha: .035),
@@ -468,6 +449,19 @@ class _ExamReportScreenState extends State<ExamReportScreen> {
       ),
     ],
   );
+
+  TextStyle get _eyebrow => TextStyle(
+    color: _colors.primary,
+    fontSize: 10,
+    fontWeight: FontWeight.w800,
+    letterSpacing: trSpacing(.8),
+  );
+  TextStyle get _title =>
+      TextStyle(color: _colors.text, fontSize: 24, fontWeight: FontWeight.w700);
+  TextStyle get _subtitle =>
+      TextStyle(color: _colors.secondaryText, fontSize: 13);
+  TextStyle get _section =>
+      TextStyle(color: _colors.text, fontSize: 18, fontWeight: FontWeight.w700);
 }
 
 class _ReadinessRing extends StatelessWidget {
@@ -486,8 +480,8 @@ class _ReadinessRing extends StatelessWidget {
           child: CircularProgressIndicator(
             value: value == null ? 0 : value! / 100,
             strokeWidth: 7,
-            backgroundColor: const Color(0xFFE2E8F0),
-            color: AppColors.primary,
+            backgroundColor: AppPalette.of(context).divider,
+            color: AppPalette.of(context).primary,
           ),
         ),
         Column(
@@ -495,16 +489,16 @@ class _ReadinessRing extends StatelessWidget {
           children: [
             Text(
               value == null ? '—' : '${value!.round()}%',
-              style: const TextStyle(
-                color: AppColors.primaryText,
+              style: TextStyle(
+                color: AppPalette.of(context).text,
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const Text(
-              'READY',
+            Text(
+              tr('READY'),
               style: TextStyle(
-                color: AppColors.secondaryText,
+                color: AppPalette.of(context).secondaryText,
                 fontSize: 8,
                 fontWeight: FontWeight.w700,
               ),
@@ -516,23 +510,6 @@ class _ReadinessRing extends StatelessWidget {
   );
 }
 
-const _eyebrow = TextStyle(
-  color: AppColors.primary,
-  fontSize: 10,
-  fontWeight: FontWeight.w800,
-  letterSpacing: .8,
-);
-const _title = TextStyle(
-  color: AppColors.primaryText,
-  fontSize: 24,
-  fontWeight: FontWeight.w700,
-);
-const _subtitle = TextStyle(color: AppColors.secondaryText, fontSize: 13);
-const _section = TextStyle(
-  color: AppColors.primaryText,
-  fontSize: 18,
-  fontWeight: FontWeight.w700,
-);
 double? examReadiness(List<QuizAttemptModel> records) {
   final attempts = records
       .where((attempt) => attempt.questions.isNotEmpty)

@@ -1,10 +1,17 @@
+import '../l10n/tr.dart';
+import '../widgets/unimate_logo.dart';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../controllers/dashboard_controller.dart';
 import '../routes/app_routes.dart';
+import '../services/app_preferences.dart';
+import '../services/notification_service.dart';
+import '../services/reminders.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -38,6 +45,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return;
     }
     setState(() {});
+    final route = NotificationService.instance.takeLaunchRoute();
+    if (route != null) context.go(route);
+    // Browsers only allow the question right after a tap, so there it is
+    // asked when a task is saved.
+    if (!kIsWeb &&
+        _controller.deadlines.isNotEmpty &&
+        AppPreferences.instance.deadlineAlerts) {
+      await NotificationService.instance.askOnce();
+    }
   }
 
   Widget _events(bool classes) {
@@ -48,52 +64,76 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ? Icons.calendar_today_outlined
             : Icons.event_note_outlined,
         message: classes
-            ? 'No classes scheduled for today.'
-            : 'No pending deadlines.',
+            ? tr('No classes scheduled for today.')
+            : tr('No pending deadlines.'),
       );
     }
     return Container(
       decoration: _cardDecoration(),
-      child: Column(
-        children: [
-          for (final t in items.take(3))
-            ListTile(
-              title: Text(t.title),
-              subtitle: Text(
-                '${t.courseCode} · ${DateFormat('MMM d, h:mm a').format(t.dueDate)}',
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          children: [
+            for (final t in items.take(3))
+              ListTile(
+                title: Text(t.title),
+                subtitle: Text(
+                  trJoin([t.courseCode, trDate('MMM d, h:mm a', t.dueDate)]),
+                ),
+                onTap: () => context.go(
+                  classes ? AppRoutes.classTimetable : AppRoutes.planner,
+                ),
               ),
-              onTap: () => context.go(
-                classes ? AppRoutes.classTimetable : AppRoutes.planner,
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   void _openNotifications() {
+    final now = DateTime.now();
+    final upcoming = [
+      for (final task in _controller.deadlines)
+        if (task.dueDate.isAfter(now)) task,
+    ]..sort((a, b) => a.dueDate.compareTo(b.dueDate));
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: Theme.of(context).colorScheme.surface,
-        icon: const Icon(Icons.notifications_none, color: AppColors.primary),
-        title: const Text('Notifications'),
-        content: SingleChildScrollView(
-          child: Text(
-            _controller.deadlines.isEmpty
-                ? 'No pending deadlines.'
-                : _controller.deadlines
-                      .map(
-                        (t) =>
-                            '${t.title} · ${DateFormat('MMM d, h:mm a').format(t.dueDate)}',
-                      )
-                      .join('\n'),
+        icon: Icon(Icons.notifications_none, color: _colors.primary),
+        title: Text(tr('Notifications')),
+        content: SizedBox(
+          width: 360,
+          child: SingleChildScrollView(
+            child: upcoming.isEmpty
+                ? Text(tr('No pending deadlines.'))
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final task in upcoming.take(20))
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(task.title),
+                          subtitle: Text(
+                            '${deadlineTitle(task.taskType, task.dueDate.difference(now))}\n'
+                            '${trDate('EEE, MMM d, h:mm a', task.dueDate)}',
+                          ),
+                        ),
+                    ],
+                  ),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close'),
+            child: Text(tr('Close')),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              context.push(AppRoutes.settings);
+            },
+            child: Text(tr('Reminder settings')),
           ),
         ],
       ),
@@ -104,7 +144,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: SafeArea(
+      body: BrandedArea(
         bottom: false,
         child: Center(
           child: ConstrainedBox(
@@ -126,13 +166,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             children: [
                               _header(),
                               if (_controller.warning != null)
-                                Text(_controller.warning!),
+                                Text(tr(_controller.warning!)),
                               SizedBox(height: 12),
                               _academicOverview(),
                               SizedBox(height: 18),
                               _sectionHeading(
-                                title: "Today's classes",
-                                action: 'View all',
+                                title: tr("Today's classes"),
+                                action: tr('View all'),
                                 onTap: () =>
                                     context.go(AppRoutes.classTimetable),
                               ),
@@ -140,8 +180,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               _events(true),
                               SizedBox(height: 18),
                               _sectionHeading(
-                                title: 'Upcoming deadlines',
-                                action: 'See all',
+                                title: tr('Upcoming deadlines'),
+                                action: tr('See all'),
                                 onTap: () => context.go(AppRoutes.planner),
                               ),
                               SizedBox(height: 8),
@@ -173,7 +213,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${_controller.greetingFor(now)}, ${_controller.studentName}',
+                tr('{greeting}, {name}', {
+                  'greeting': tr(_controller.greetingFor(now)),
+                  'name': _controller.studentName,
+                }),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -184,7 +227,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               SizedBox(height: 3),
               Text(
-                DateFormat('EEEE, MMMM d').format(now),
+                trDate('EEEE, MMMM d', now),
                 style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 13),
               ),
             ],
@@ -197,17 +240,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(color: _colors.outlineVariant),
           ),
-          child: InkWell(
-            onTap: _openNotifications,
-            borderRadius: BorderRadius.circular(14),
-            child: SizedBox(
-              width: 42,
-              height: 42,
-              child: Icon(
-                Icons.notifications_none,
-                color: _colors.onSurface,
-                size: 21,
-              ),
+          child: IconButton(
+            tooltip: tr('Notifications'),
+            onPressed: _openNotifications,
+            icon: Icon(
+              Icons.notifications_none,
+              color: _colors.onSurface,
+              size: 21,
             ),
           ),
         ),
@@ -225,35 +264,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'ACADEMIC OVERVIEW',
+            tr('ACADEMIC OVERVIEW'),
             style: TextStyle(
               color: _colors.onSurfaceVariant,
               fontSize: 10,
               fontWeight: FontWeight.w800,
-              letterSpacing: 0.15,
+              letterSpacing: trSpacing(0.15),
             ),
           ),
           SizedBox(height: 8),
           Row(
             children: [
               Expanded(
-                child: _academicMetric('GPA', _formatGrade(student.gpa)),
+                child: _academicMetric(tr('GPA'), _formatGrade(student.gpa)),
               ),
               Container(
                 height: 44,
                 width: 1,
-                color: Color(0xFFE2E8F0),
+                color: AppPalette.of(context).divider,
                 margin: EdgeInsets.symmetric(horizontal: 16),
               ),
               Expanded(
-                child: _academicMetric('CGPA', _formatGrade(student.cgpa)),
+                child: _academicMetric(tr('CGPA'), _formatGrade(student.cgpa)),
               ),
             ],
           ),
           if (!hasAcademicRecord) ...[
             SizedBox(height: 7),
             Text(
-              'No academic records yet.',
+              tr('No academic records yet.'),
               style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 11),
             ),
           ],
@@ -339,7 +378,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: Color(0xFFF0EFFF),
+              color: AppPalette.of(context).tint,
               borderRadius: BorderRadius.circular(11),
             ),
             child: Icon(icon, color: _colors.primary, size: 19),
@@ -362,14 +401,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final percent = _controller.attendancePercent;
     final attendanceLabel = hasData ? '${(percent * 100).round()}%' : '—';
     final classesLabel = hasData
-        ? '${student.attendedClasses} of ${student.totalClasses} classes attended'
-        : 'No attendance records yet';
+        ? tr('{n} of {total} classes attended', {
+            'n': student.attendedClasses ?? 0,
+            'total': student.totalClasses ?? 0,
+          })
+        : tr('No attendance records yet');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Attendance overview',
+          tr('Attendance overview'),
           style: TextStyle(
             color: _colors.onSurface,
             fontSize: 19,
@@ -387,7 +429,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Overall attendance',
+                      tr('Overall attendance'),
                       style: TextStyle(
                         color: _colors.onSurface,
                         fontSize: 13,
@@ -399,7 +441,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     attendanceLabel,
                     style: TextStyle(
                       color: hasData
-                          ? AppColors.success
+                          ? AppPalette.of(context).success
                           : _colors.onSurfaceVariant,
                       fontSize: 19,
                       fontWeight: FontWeight.w700,
@@ -418,8 +460,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: LinearProgressIndicator(
                   value: percent,
                   minHeight: 5,
-                  backgroundColor: Color(0xFFE8EEF5),
-                  color: AppColors.success,
+                  backgroundColor: AppPalette.of(context).track,
+                  color: AppPalette.of(context).success,
                 ),
               ),
             ],
@@ -456,25 +498,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                     child: Icon(
                       Icons.auto_awesome,
-                      color: _colors.primary,
+                      color: AppColors.primary,
                       size: 18,
                     ),
                   ),
                   SizedBox(width: 10),
                   Text(
-                    'YOUR STUDY PLAN',
+                    tr('YOUR STUDY PLAN'),
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 9,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: 0.15,
+                      letterSpacing: trSpacing(0.15),
                     ),
                   ),
                 ],
               ),
               SizedBox(height: 7),
               Text(
-                'What should I study today?',
+                tr('What should I study today?'),
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 16,
@@ -486,7 +528,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Get a plan tailored to your classes.',
+                      tr('Get a plan tailored to your classes.'),
                       style: TextStyle(color: Colors.white, fontSize: 12),
                     ),
                   ),
@@ -514,7 +556,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             SizedBox(height: 12),
             Text(
-              _controller.errorMessage!,
+              tr(_controller.errorMessage!),
               textAlign: TextAlign.center,
               style: TextStyle(color: _colors.onSurface),
             ),
@@ -525,7 +567,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 _loadDashboard();
               },
               icon: Icon(Icons.refresh),
-              label: Text('Try again'),
+              label: Text(tr('Try again')),
             ),
           ],
         ),

@@ -1,3 +1,13 @@
+import 'package:flutter/foundation.dart';
+
+import '../l10n/tr.dart';
+import '../services/resource_service.dart';
+
+import 'package:url_launcher/url_launcher.dart';
+
+import '../widgets/app_notice.dart';
+import '../widgets/unimate_logo.dart';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_pdfview/flutter_pdfview.dart';
@@ -9,7 +19,9 @@ import '../models/course_model.dart';
 import '../models/resource_model.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
+import '../widgets/name_text.dart';
 
 class ResourcesScreen extends StatefulWidget {
   const ResourcesScreen({super.key, this.initial});
@@ -20,6 +32,7 @@ class ResourcesScreen extends StatefulWidget {
 }
 
 class _ResourcesScreenState extends State<ResourcesScreen> {
+  AppPalette get _colors => AppPalette.of(context);
   final _courses = CoursesController();
   final _resources = ResourcesController();
   final _search = TextEditingController();
@@ -60,14 +73,14 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
         course ??
         await showModalBottomSheet<CourseModel>(
           context: context,
-          backgroundColor: Colors.white,
+          backgroundColor: _colors.surface,
           builder: (context) => SafeArea(
             child: ListView(
               shrinkWrap: true,
               padding: const EdgeInsets.all(20),
               children: [
-                const Text(
-                  'Choose a course',
+                Text(
+                  tr('Choose a course'),
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 12),
@@ -99,7 +112,13 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
       _notice('Choose a PDF file.');
       return;
     }
-    final fileSize = await file.length();
+    int? fileSize;
+    try {
+      fileSize = await file.length();
+    } catch (_) {
+      if (mounted) _notice('Could not read this PDF. Choose another file.');
+      return;
+    }
     if (!mounted || _uploading) return;
     if (fileSize == null || fileSize > 10 * 1024 * 1024) {
       _notice('PDF files must be 10 MB or smaller.');
@@ -119,7 +138,10 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     if (!mounted) return;
     setState(() => _uploading = false);
     if (error == null) {
-      _notice('PDF uploaded successfully.');
+      _notice(
+        'PDF uploaded successfully. It is now available in this course.',
+        success: true,
+      );
       await _load();
     } else {
       _notice(error);
@@ -128,6 +150,13 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
 
   Future<void> _open(ResourceModel resource) async {
     try {
+      if (kIsWeb) {
+        final url = await ResourceService().previewUrl(resource);
+        if (!await launchUrl(Uri.parse(url), webOnlyWindowName: '_blank')) {
+          throw StateError('Allow PDF previews.');
+        }
+        return;
+      }
       final file = await _resources.downloadToFile(resource);
       if (!mounted) return;
       await Navigator.push<void>(
@@ -140,7 +169,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     } catch (_) {
       if (mounted) {
         _notice(
-          'This PDF is unavailable. Check your Firebase Storage access and try again.',
+          'This PDF is unavailable. Check your file access and try again.',
         );
       }
     }
@@ -149,33 +178,33 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
   Future<void> _resourceMenu(ResourceModel resource) async {
     final action = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: _colors.surface,
       builder: (context) => SafeArea(
         child: Wrap(
           children: [
             ListTile(
               leading: const Icon(Icons.picture_as_pdf_outlined),
-              title: const Text('Open PDF'),
+              title: Text(tr('Open PDF')),
               onTap: () => Navigator.pop(context, 'open'),
             ),
             ListTile(
               leading: const Icon(Icons.auto_awesome_outlined),
-              title: const Text('Generate AI summary'),
+              title: Text(tr('Generate AI summary')),
               onTap: () => Navigator.pop(context, 'summary'),
             ),
             ListTile(
               leading: const Icon(Icons.notes_outlined),
-              title: const Text('Generate AI notes'),
+              title: Text(tr('Generate AI notes')),
               onTap: () => Navigator.pop(context, 'notes'),
             ),
             ListTile(
               leading: const Icon(Icons.quiz_outlined),
-              title: const Text('Generate MCQs'),
+              title: Text(tr('Generate MCQs')),
               onTap: () => Navigator.pop(context, 'mcq'),
             ),
             ListTile(
-              leading: const Icon(Icons.delete_outline, color: AppColors.error),
-              title: const Text('Delete resource'),
+              leading: Icon(Icons.delete_outline, color: _colors.error),
+              title: Text(tr('Delete resource')),
               onTap: () => Navigator.pop(context, 'delete'),
             ),
           ],
@@ -194,16 +223,20 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete resource?'),
-        content: Text('“${resource.title}” will be removed from this course.'),
+        title: Text(tr('Delete resource?')),
+        content: Text(
+          tr('“{title}” will be removed from this course.', {
+            'title': resource.title,
+          }),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+            child: Text(tr('Delete')),
           ),
         ],
       ),
@@ -211,7 +244,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     if (confirmed != true) return;
     final error = await _resources.delete(resource);
     if (!mounted) return;
-    _notice(error ?? 'Resource deleted.');
+    _notice(error ?? 'Resource deleted.', success: error == null);
     if (error == null) await _load();
   }
 
@@ -234,24 +267,24 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
         .toList();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
+      backgroundColor: _colors.background,
+      body: BrandedArea(
         bottom: false,
         child: Column(
           children: [
             Expanded(
               child: RefreshIndicator(
-                color: AppColors.primary,
+                color: _colors.primary,
                 onRefresh: _load,
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
                   children: [
-                    const Text('YOUR STUDY SPACE', style: _eyebrow),
+                    Text(tr('YOUR STUDY SPACE'), style: _eyebrow),
                     const SizedBox(height: 6),
-                    const Text('Resources library', style: _title),
+                    Text(tr('Resources library'), style: _title),
                     const SizedBox(height: 2),
-                    const Text(
-                      'Everything you need, all in one place.',
+                    Text(
+                      tr('Everything you need, all in one place.'),
                       style: _subtitle,
                     ),
                     const SizedBox(height: 10),
@@ -267,8 +300,8 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                           icon: const Icon(Icons.upload_outlined),
                           label: Text(
                             _uploading
-                                ? 'Uploading ${(100 * _progress).round()}%'
-                                : 'Upload PDF',
+                                ? tr('Uploading PDF...')
+                                : tr('Upload PDF'),
                           ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.transparent,
@@ -284,9 +317,9 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                     if (_uploading) ...[
                       const SizedBox(height: 8),
                       LinearProgressIndicator(
-                        value: _progress,
-                        color: AppColors.primary,
-                        backgroundColor: const Color(0xFFE2E8F0),
+                        value: _progress == 0 ? null : _progress,
+                        color: _colors.primary,
+                        backgroundColor: _colors.divider,
                       ),
                     ],
                     const SizedBox(height: 12),
@@ -295,40 +328,40 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                       onChanged: (value) =>
                           setState(() => _query = value.trim()),
                       decoration: InputDecoration(
-                        hintText: 'Search your resources',
-                        prefixIcon: const Icon(
+                        hintText: tr('Search your resources'),
+                        prefixIcon: Icon(
                           Icons.search,
-                          color: AppColors.secondaryText,
+                          color: _colors.secondaryText,
                         ),
                         filled: true,
-                        fillColor: Colors.white,
+                        fillColor: _colors.surface,
                         contentPadding: const EdgeInsets.symmetric(
                           vertical: 13,
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                            color: Color(0xFFDCE4F0),
-                          ),
+                          borderSide: BorderSide(color: _colors.border),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                            color: AppColors.primary,
-                          ),
+                          borderSide: BorderSide(color: _colors.primary),
                         ),
                       ),
                     ),
                     const SizedBox(height: 21),
                     Row(
                       children: [
-                        const Expanded(
-                          child: Text('YOUR COURSES', style: _eyebrow),
+                        Expanded(
+                          child: Text(tr('YOUR COURSES'), style: _eyebrow),
                         ),
                         Text(
-                          '${_courses.courses.length} ${_courses.courses.length == 1 ? 'course' : 'courses'}',
-                          style: const TextStyle(
-                            color: AppColors.secondaryText,
+                          trCount(
+                            _courses.courses.length,
+                            '{n} course',
+                            '{n} courses',
+                          ),
+                          style: TextStyle(
+                            color: _colors.secondaryText,
                             fontSize: 12,
                           ),
                         ),
@@ -336,17 +369,19 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                     ),
                     const SizedBox(height: 10),
                     if (_loading)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.all(36),
                         child: Center(
                           child: CircularProgressIndicator(
-                            color: AppColors.primary,
+                            color: _colors.primary,
                           ),
                         ),
                       )
                     else if (_courses.errorMessage != null ||
                         _resources.errorMessage != null)
-                      _error(_resources.errorMessage ?? _courses.errorMessage!)
+                      _error(
+                        tr(_resources.errorMessage ?? _courses.errorMessage!),
+                      )
                     else if (filteredCourses.isEmpty)
                       _emptySearch()
                     else
@@ -374,19 +409,16 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
         children: [
           Text(
             course.courseName,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: AppColors.primaryText,
+              color: _colors.text,
             ),
           ),
           const SizedBox(height: 2),
           Text(
-            '${items.length} ${items.length == 1 ? 'resource' : 'resources'}',
-            style: const TextStyle(
-              color: AppColors.secondaryText,
-              fontSize: 12,
-            ),
+            trCount(items.length, '{n} resource', '{n} resources'),
+            style: TextStyle(color: _colors.secondaryText, fontSize: 12),
           ),
           const SizedBox(height: 8),
           if (items.isEmpty)
@@ -401,7 +433,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
   Widget _resourceCard(ResourceModel item) => Padding(
     padding: const EdgeInsets.only(bottom: 6),
     child: Material(
-      color: Colors.white,
+      color: _colors.surface,
       borderRadius: BorderRadius.circular(13),
       child: InkWell(
         onTap: () => _open(item),
@@ -409,7 +441,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
         borderRadius: BorderRadius.circular(13),
         child: Container(
           padding: const EdgeInsets.fromLTRB(11, 8, 12, 8),
-          decoration: _cardDecoration(),
+          decoration: _cardDecoration(_colors),
           child: Row(
             children: [
               _fileIcon(item),
@@ -418,21 +450,19 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    NameText(
                       item.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.primaryText,
+                        color: _colors.text,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${item.fileType} · ${_formatSize(item.fileSize)}',
-                      style: const TextStyle(
-                        color: AppColors.secondaryText,
+                      trJoin([item.fileType, _formatSize(item.fileSize)]),
+                      style: TextStyle(
+                        color: _colors.secondaryText,
                         fontSize: 11,
                       ),
                     ),
@@ -440,17 +470,20 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                 ),
               ),
               PopupMenuButton<String>(
-                icon: const Icon(
+                icon: Icon(
                   Icons.more_vert,
-                  color: AppColors.secondaryText,
+                  color: _colors.secondaryText,
                   size: 19,
                 ),
                 onSelected: (_) => _resourceMenu(item),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'menu', child: Text('Resource options')),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'menu',
+                    child: Text(tr('Resource options')),
+                  ),
                 ],
               ),
-              const Icon(Icons.chevron_right, color: Color(0xFF94A3B8)),
+              Icon(Icons.chevron_right, color: _colors.hint),
             ],
           ),
         ),
@@ -461,7 +494,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
   Widget _emptyCourse(CourseModel course) => Container(
     margin: const EdgeInsets.only(top: 4),
     padding: const EdgeInsets.all(15),
-    decoration: _cardDecoration(),
+    decoration: _cardDecoration(_colors),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -471,12 +504,12 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
+                color: _colors.muted,
                 borderRadius: BorderRadius.circular(11),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.description_outlined,
-                color: AppColors.secondaryText,
+                color: _colors.secondaryText,
                 size: 19,
               ),
             ),
@@ -485,14 +518,14 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'No resources yet',
+                  Text(
+                    tr('No resources yet'),
                     style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                   ),
                   Text(
                     course.courseName,
-                    style: const TextStyle(
-                      color: AppColors.secondaryText,
+                    style: TextStyle(
+                      color: _colors.secondaryText,
                       fontSize: 11,
                     ),
                   ),
@@ -505,11 +538,11 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'Upload a PDF to start building\nyour study library.',
+                tr('Upload a PDF to start building\nyour study library.'),
                 style: TextStyle(
-                  color: AppColors.secondaryText,
+                  color: _colors.secondaryText,
                   fontSize: 11,
                   height: 1.35,
                 ),
@@ -517,8 +550,8 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
             ),
             TextButton(
               onPressed: () => _pick(course: course),
-              child: const Text(
-                'Add file  +',
+              child: Text(
+                tr('Add file  +'),
                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
               ),
             ),
@@ -529,9 +562,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
   );
 
   Widget _fileIcon(ResourceModel item) {
-    final color = item.fileType == 'Notes'
-        ? AppColors.accent
-        : AppColors.primary;
+    final color = item.fileType == 'Notes' ? AppColors.accent : _colors.primary;
     return Container(
       width: 38,
       height: 38,
@@ -545,33 +576,46 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
 
   Widget _emptySearch() => Container(
     padding: const EdgeInsets.all(24),
-    decoration: _cardDecoration(),
-    child: const Text(
-      'No resources match your search.',
+    decoration: _cardDecoration(_colors),
+    child: Text(
+      tr('No resources match your search.'),
       textAlign: TextAlign.center,
-      style: TextStyle(color: AppColors.secondaryText),
+      style: TextStyle(color: _colors.secondaryText),
     ),
   );
   Widget _error(String text) => Container(
     padding: const EdgeInsets.all(18),
-    decoration: _cardDecoration(),
+    decoration: _cardDecoration(_colors),
     child: Column(
       children: [
         Text(
           text,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: AppColors.secondaryText),
+          style: TextStyle(color: _colors.secondaryText),
         ),
-        TextButton(onPressed: _load, child: const Text('Try again')),
+        TextButton(onPressed: _load, child: Text(tr('Try again'))),
       ],
     ),
   );
   String _formatSize(int bytes) => bytes < 1024 * 1024
       ? '${(bytes / 1024).ceil()} KB'
       : '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-  void _notice(String message) =>
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+  void _notice(String message, {bool success = false}) =>
+      showNotice(context, message, success: success);
+
+  TextStyle get _eyebrow => TextStyle(
+    color: _colors.primary,
+    fontSize: 10,
+    fontWeight: FontWeight.w700,
+  );
+  TextStyle get _title => TextStyle(
+    color: _colors.text,
+    fontSize: 27,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+  );
+  TextStyle get _subtitle =>
+      TextStyle(color: _colors.secondaryText, fontSize: 14);
 }
 
 class _PdfPreviewScreen extends StatelessWidget {
@@ -581,18 +625,18 @@ class _PdfPreviewScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.background,
+    backgroundColor: AppPalette.of(context).background,
     appBar: AppBar(
-      title: Text(resource.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: NameText(resource.title),
       actions: [
         PopupMenuButton<String>(
           onSelected: (value) => context.push(
             '${AppRoutes.aiMaterialGenerator}?courseId=${Uri.encodeComponent(resource.courseId)}&resourceId=${Uri.encodeComponent(resource.resourceId)}&mode=$value',
           ),
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'summary', child: Text('AI summary')),
-            PopupMenuItem(value: 'notes', child: Text('AI notes')),
-            PopupMenuItem(value: 'mcq', child: Text('Generate MCQs')),
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'summary', child: Text(tr('AI summary'))),
+            PopupMenuItem(value: 'notes', child: Text(tr('AI notes'))),
+            PopupMenuItem(value: 'mcq', child: Text(tr('Generate MCQs'))),
           ],
         ),
       ],
@@ -603,17 +647,18 @@ class _PdfPreviewScreen extends StatelessWidget {
       swipeHorizontal: false,
       autoSpacing: true,
       pageFling: true,
-      onError: (error) => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not preview this PDF: $error')),
+      onError: (error) => showNotice(
+        context,
+        'Could not preview this PDF. Check that it opens on your device.',
       ),
     ),
   );
 }
 
-BoxDecoration _cardDecoration() => BoxDecoration(
-  color: Colors.white,
+BoxDecoration _cardDecoration(AppPalette colors) => BoxDecoration(
+  color: colors.surface,
   borderRadius: BorderRadius.circular(13),
-  border: Border.all(color: const Color(0xFFDCE4F0)),
+  border: Border.all(color: colors.border),
   boxShadow: [
     BoxShadow(
       color: Colors.black.withValues(alpha: .035),
@@ -622,16 +667,3 @@ BoxDecoration _cardDecoration() => BoxDecoration(
     ),
   ],
 );
-
-const _eyebrow = TextStyle(
-  color: AppColors.primary,
-  fontSize: 10,
-  fontWeight: FontWeight.w700,
-);
-const _title = TextStyle(
-  color: AppColors.primaryText,
-  fontSize: 27,
-  fontWeight: FontWeight.w700,
-  height: 1.2,
-);
-const _subtitle = TextStyle(color: AppColors.secondaryText, fontSize: 14);

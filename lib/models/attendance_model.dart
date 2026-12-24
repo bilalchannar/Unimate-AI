@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 class AttendanceModel {
   const AttendanceModel({
     required this.courseId,
@@ -34,7 +32,7 @@ class AttendanceModel {
     'classesHeld': classesHeld,
     'classesAttended': classesAttended,
     'requiredPercentage': requiredPercentage,
-    'updatedAt': FieldValue.serverTimestamp(),
+    'updatedAt': DateTime.now(),
   };
 }
 

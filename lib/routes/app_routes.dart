@@ -1,7 +1,13 @@
+import 'package:flutter/material.dart';
+
+import '../views/reset_password_screen.dart';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../l10n/tr.dart';
 import '../models/resource_model.dart';
 
 import 'package:go_router/go_router.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
 import '../views/dashboard_screen.dart';
 import '../views/course_detail_screen.dart';
@@ -20,6 +26,7 @@ import '../views/ai_study_plan_screen.dart';
 import '../views/ai_material_generator_screen.dart';
 import '../views/ai_summary_screen.dart';
 import '../views/ai_notes_screen.dart';
+import '../views/saved_materials_screen.dart';
 import '../models/ai_material_model.dart';
 import '../views/login_screen.dart';
 import '../views/profile_setup_screen.dart';
@@ -30,6 +37,7 @@ import '../views/signup_screen.dart';
 import '../views/splash_screen.dart';
 
 class AppRoutes {
+  static const resetPassword = '/reset-password';
   static const login = '/login';
   static const signup = '/signup';
   static const dashboard = '/dashboard';
@@ -54,18 +62,42 @@ class AppRoutes {
   static const aiMaterialGenerator = '/ai/materials/generate';
   static const aiSummary = '/ai/materials/summary';
   static const aiNotes = '/ai/materials/notes';
+  static const savedMaterials = '/ai/materials/saved';
 
+  static bool authReturn = false;
+  static const authLanding = '/auth-landing';
   static final GoRouter router = GoRouter(
     initialLocation: '/',
+    errorBuilder: (context, state) => Scaffold(
+      body: Center(
+        child: FilledButton(
+          onPressed: () => context.go(dashboard),
+          child: Text(tr('Page not found · Return home')),
+        ),
+      ),
+    ),
     redirect: (context, state) {
-      final signedIn = FirebaseAuth.instance.currentUser != null;
+      final signedIn = Supabase.instance.client.auth.currentUser != null;
       final path = state.matchedLocation;
-      final isPublic = path == '/' || path == login || path == signup;
+      if (path == '/' && authReturn) {
+        authReturn = false;
+        return authLanding;
+      }
+      final isPublic =
+          path == authLanding || path == '/' || path == login || path == signup;
       if (!signedIn && !isPublic) return login;
-      if (signedIn && (path == login || path == signup)) return dashboard;
+      if (signedIn && (path == login || path == signup)) return authLanding;
       return null;
     },
     routes: [
+      GoRoute(
+        path: authLanding,
+        builder: (context, state) => const SplashScreen(authReturn: true),
+      ),
+      GoRoute(
+        path: resetPassword,
+        builder: (context, state) => const ResetPasswordScreen(),
+      ),
       GoRoute(
         path: '/',
         name: 'splash',
@@ -84,7 +116,10 @@ class AppRoutes {
       GoRoute(
         path: dashboard,
         name: 'dashboard',
-        builder: (context, state) => const DashboardScreen(),
+        pageBuilder: (context, state) => NoTransitionPage(
+          key: state.pageKey,
+          child: const DashboardScreen(),
+        ),
       ),
       GoRoute(
         path: profileSetup,
@@ -96,7 +131,8 @@ class AppRoutes {
       GoRoute(
         path: profile,
         name: 'profile',
-        builder: (context, state) => const ProfileScreen(),
+        pageBuilder: (context, state) =>
+            NoTransitionPage(key: state.pageKey, child: const ProfileScreen()),
       ),
       GoRoute(
         path: settings,
@@ -111,7 +147,8 @@ class AppRoutes {
       GoRoute(
         path: courses,
         name: 'courses',
-        builder: (context, state) => const CoursesScreen(),
+        pageBuilder: (context, state) =>
+            NoTransitionPage(key: state.pageKey, child: const CoursesScreen()),
       ),
       GoRoute(
         path: addCourse,
@@ -138,7 +175,8 @@ class AppRoutes {
       GoRoute(
         path: planner,
         name: 'planner',
-        builder: (context, state) => const PlannerScreen(),
+        pageBuilder: (context, state) =>
+            NoTransitionPage(key: state.pageKey, child: const PlannerScreen()),
       ),
       GoRoute(
         path: attendance,
@@ -148,14 +186,20 @@ class AppRoutes {
       GoRoute(
         path: quiz,
         name: 'quiz',
-        builder: (context, state) =>
-            QuizScreen(quizId: state.uri.queryParameters['id'] ?? ''),
+        onExit: (context, state) => QuizScreen.confirmLeave(context),
+        builder: (context, state) {
+          final id = state.uri.queryParameters['id'] ?? '';
+          // Another quiz, or the list of quizzes, starts a new screen.
+          return QuizScreen(key: ValueKey(id), quizId: id);
+        },
       ),
       GoRoute(
         path: quizResults,
         name: 'quizResults',
-        builder: (context, state) =>
-            QuizResultsScreen(attemptId: state.uri.queryParameters['id'] ?? ''),
+        builder: (context, state) {
+          final id = state.uri.queryParameters['id'] ?? '';
+          return QuizResultsScreen(key: ValueKey(id), attemptId: id);
+        },
       ),
       GoRoute(
         path: weakTopics,
@@ -170,7 +214,8 @@ class AppRoutes {
       GoRoute(
         path: aiTutor,
         name: 'aiTutor',
-        builder: (context, state) => const AiTutorScreen(),
+        pageBuilder: (context, state) =>
+            NoTransitionPage(key: state.pageKey, child: const AiTutorScreen()),
       ),
       GoRoute(
         path: aiStudyPlan,
@@ -188,6 +233,11 @@ class AppRoutes {
               ? state.extra as MaterialSession
               : null,
         ),
+      ),
+      GoRoute(
+        path: savedMaterials,
+        name: 'savedMaterials',
+        builder: (context, state) => const SavedMaterialsScreen(),
       ),
       GoRoute(
         path: aiSummary,

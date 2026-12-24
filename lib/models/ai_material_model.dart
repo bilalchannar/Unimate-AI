@@ -97,7 +97,50 @@ class AiMaterialResult {
 }
 
 class MaterialSession {
-  const MaterialSession({required this.result, required this.filePath});
+  const MaterialSession({
+    required this.result,
+    required this.filePath,
+    this.savedType,
+  });
   final AiMaterialResult result;
   final String filePath;
+
+  /// Set when reopening saved material, which holds only this version of it.
+  final String? savedType;
+}
+
+/// Notes or a summary that the student saved earlier.
+class SavedMaterial {
+  const SavedMaterial({
+    required this.id,
+    required this.isSummary,
+    required this.type,
+    required this.result,
+    this.savedAt,
+  });
+  final String id;
+  final bool isSummary;
+  final String type;
+  final AiMaterialResult result;
+  final DateTime? savedAt;
+
+  factory SavedMaterial.fromMap(
+    String id,
+    Map<String, dynamic> map, {
+    required bool isSummary,
+  }) {
+    final type =
+        map[isSummary ? 'summaryType' : 'notesType'] as String? ?? 'Detailed';
+    return SavedMaterial(
+      id: id,
+      isSummary: isSummary,
+      type: type,
+      savedAt: map['updatedAt'] as DateTime?,
+      result: AiMaterialResult.fromMap({
+        ...map,
+        type == 'Short' ? 'shortSummary' : 'detailedSummary': map['summary'],
+        type == 'Short' ? 'shortNotes' : 'detailedNotes': map['topics'],
+      }),
+    );
+  }
 }

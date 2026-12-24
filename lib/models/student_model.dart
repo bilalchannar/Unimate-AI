@@ -51,6 +51,7 @@ class StudentModel {
   }
 
   StudentModel copyWith({
+    bool replaceGrades = false,
     String? fullName,
     String? email,
     String? university,
@@ -76,8 +77,8 @@ class StudentModel {
       studentId: studentId ?? this.studentId,
       profilePhotoUrl: profilePhotoUrl ?? this.profilePhotoUrl,
       profileCompleted: profileCompleted ?? this.profileCompleted,
-      gpa: gpa ?? this.gpa,
-      cgpa: cgpa ?? this.cgpa,
+      gpa: replaceGrades ? gpa : gpa ?? this.gpa,
+      cgpa: replaceGrades ? cgpa : cgpa ?? this.cgpa,
       attendedClasses: attendedClasses ?? this.attendedClasses,
       totalClasses: totalClasses ?? this.totalClasses,
     );

@@ -1,3 +1,7 @@
+import '../l10n/tr.dart';
+import '../widgets/app_notice.dart';
+import '../widgets/unimate_logo.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -7,7 +11,9 @@ import '../controllers/quiz_controller.dart';
 import '../models/quiz_model.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
+import '../widgets/rich_content.dart';
 
 class QuizResultsScreen extends StatefulWidget {
   const QuizResultsScreen({required this.attemptId, super.key});
@@ -17,6 +23,7 @@ class QuizResultsScreen extends StatefulWidget {
 }
 
 class _QuizResultsScreenState extends State<QuizResultsScreen> {
+  AppPalette get _colors => AppPalette.of(context);
   final _controller = QuizController();
   QuizAttemptModel? _attempt;
   bool _loading = true;
@@ -30,7 +37,14 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
   Future<void> _load() async {
     try {
       _attempt = await _controller.getAttempt(widget.attemptId);
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        showNotice(
+          context,
+          'Could not load your quiz results. Check your connection and retry.',
+        );
+      }
+    }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -38,35 +52,32 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
   Widget build(BuildContext context) {
     final attempt = _attempt;
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
+      backgroundColor: _colors.background,
+      body: BrandedArea(
         bottom: false,
         child: Column(
           children: [
             Expanded(
               child: _loading
-                  ? const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.primary,
-                      ),
+                  ? Center(
+                      child: CircularProgressIndicator(color: _colors.primary),
                     )
                   : attempt == null
-                  ? const Center(
-                      child: Text('Quiz results could not be loaded.'),
-                    )
+                  ? Center(child: Text(tr('Quiz results could not be loaded.')))
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
                       children: [
                         Row(
                           children: [
                             IconButton(
+                              tooltip: tr('Back'),
                               onPressed: () => context.go(AppRoutes.planner),
                               icon: const Icon(Icons.arrow_back),
                             ),
-                            const Text(
-                              'QUIZ RESULTS',
+                            Text(
+                              tr('QUIZ RESULTS'),
                               style: TextStyle(
-                                color: AppColors.primary,
+                                color: _colors.primary,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -74,38 +85,38 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                           ],
                         ),
                         const SizedBox(height: 4),
-                        const Text(
-                          'Your study insights',
+                        Text(
+                          tr('Your study insights'),
                           style: TextStyle(
-                            color: AppColors.primaryText,
+                            color: _colors.text,
                             fontSize: 25,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '${attempt.courseName}  ·  ${attempt.title}',
-                          style: const TextStyle(
-                            color: AppColors.secondaryText,
+                          trJoin([attempt.courseName, attempt.title]),
+                          style: TextStyle(
+                            color: _colors.secondaryText,
                             fontSize: 12,
                           ),
                         ),
                         const SizedBox(height: 13),
                         _summaryCard(attempt),
                         const SizedBox(height: 20),
-                        const Text(
-                          'Topic performance',
+                        Text(
+                          tr('Topic performance'),
                           style: TextStyle(
-                            color: AppColors.primaryText,
+                            color: _colors.text,
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 2),
-                        const Text(
-                          'Correct answers by topic',
+                        Text(
+                          tr('Correct answers by topic'),
                           style: TextStyle(
-                            color: AppColors.secondaryText,
+                            color: _colors.secondaryText,
                             fontSize: 11,
                           ),
                         ),
@@ -114,20 +125,22 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                         const SizedBox(height: 18),
                         Row(
                           children: [
-                            const Expanded(
+                            Expanded(
                               child: Text(
-                                'Learn from mistakes',
+                                tr('Learn from mistakes'),
                                 style: TextStyle(
-                                  color: AppColors.primaryText,
+                                  color: _colors.text,
                                   fontSize: 18,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
                             Text(
-                              '${attempt.incorrectCount} to review',
-                              style: const TextStyle(
-                                color: AppColors.secondaryText,
+                              tr('{n} to review', {
+                                'n': attempt.incorrectCount,
+                              }),
+                              style: TextStyle(
+                                color: _colors.secondaryText,
                                 fontSize: 10,
                               ),
                             ),
@@ -148,8 +161,8 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                               shadowColor: Colors.transparent,
                               minimumSize: const Size.fromHeight(48),
                             ),
-                            child: const Text(
-                              'Review weak topics',
+                            child: Text(
+                              tr('Review weak topics'),
                               style: TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w600,
@@ -174,9 +187,11 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          attempt.scorePercentage >= 70 ? 'Great work!' : 'Keep practicing',
-          style: const TextStyle(
-            color: AppColors.primaryText,
+          attempt.scorePercentage >= 70
+              ? tr('Great work!')
+              : tr('Keep practicing'),
+          style: TextStyle(
+            color: _colors.text,
             fontSize: 16,
             fontWeight: FontWeight.w700,
           ),
@@ -184,9 +199,9 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
         const SizedBox(height: 2),
         Text(
           attempt.scorePercentage >= 70
-              ? 'You’re building strong foundations.'
-              : 'Review your missed questions and try again.',
-          style: const TextStyle(color: AppColors.secondaryText, fontSize: 11),
+              ? tr('You’re building strong foundations.')
+              : tr('Review your missed questions and try again.'),
+          style: TextStyle(color: _colors.secondaryText, fontSize: 11),
         ),
         const SizedBox(height: 10),
         Row(
@@ -197,15 +212,19 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
               child: Column(
                 children: [
                   _metric(
-                    'Correct',
+                    tr('Correct'),
                     attempt.correctCount,
-                    const Color(0xFF16A34A),
+                    _colors.pick(0xFF16A34A, 0xFF4ADE80),
                   ),
-                  _metric('Incorrect', attempt.incorrectCount, AppColors.error),
                   _metric(
-                    'Unanswered',
+                    tr('Incorrect'),
+                    attempt.incorrectCount,
+                    _colors.error,
+                  ),
+                  _metric(
+                    tr('Unanswered'),
                     attempt.unansweredCount,
-                    AppColors.secondaryText,
+                    _colors.secondaryText,
                   ),
                 ],
               ),
@@ -225,16 +244,13 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(
-              color: AppColors.secondaryText,
-              fontSize: 11,
-            ),
+            style: TextStyle(color: _colors.secondaryText, fontSize: 11),
           ),
         ),
         Text(
           '$value',
-          style: const TextStyle(
-            color: AppColors.primaryText,
+          style: TextStyle(
+            color: _colors.text,
             fontSize: 13,
             fontWeight: FontWeight.w700,
           ),
@@ -258,7 +274,7 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
       }
     }
     if (topicCounts.isEmpty) {
-      return _empty('No topic data was included with this quiz.');
+      return _empty(tr('No topic data was included with this quiz.'));
     }
     return Container(
       padding: const EdgeInsets.all(14),
@@ -275,18 +291,15 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
+                      child: RichContent(
                         entry.key,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.primaryText,
-                        ),
+                        style: TextStyle(fontSize: 11, color: _colors.text),
                       ),
                     ),
                     Text(
                       '$correct/$total',
-                      style: const TextStyle(
-                        color: AppColors.secondaryText,
+                      style: TextStyle(
+                        color: _colors.secondaryText,
                         fontSize: 10,
                       ),
                     ),
@@ -298,8 +311,8 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                   child: LinearProgressIndicator(
                     value: correct / total,
                     minHeight: 5,
-                    backgroundColor: const Color(0xFFEAF0F6),
-                    color: AppColors.primary,
+                    backgroundColor: _colors.track,
+                    color: _colors.primary,
                   ),
                 ),
               ],
@@ -319,7 +332,9 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
         misses.add(i);
       }
     }
-    if (misses.isEmpty) return _empty('No incorrect answers in this attempt.');
+    if (misses.isEmpty) {
+      return _empty(tr('No incorrect answers in this attempt.'));
+    }
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: _card(),
@@ -331,36 +346,43 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.error_outline,
-                  color: AppColors.error,
-                  size: 16,
-                ),
+                Icon(Icons.error_outline, color: _colors.error, size: 16),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        question.topic.isEmpty
-                            ? question.questionText
-                            : question.topic,
-                        style: const TextStyle(
-                          color: AppColors.primaryText,
+                      RichContent(
+                        question.questionText,
+                        style: TextStyle(
+                          color: _colors.text,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 3),
-                      Text(
-                        question.explanation.isEmpty
-                            ? 'Correct answer: ${question.options[question.correctAnswer]}'
-                            : question.explanation,
-                        style: const TextStyle(
-                          color: AppColors.secondaryText,
-                          fontSize: 10,
-                        ),
+                      RichContent(
+                        tr('Your answer: {answer}', {
+                          'answer': question.options[attempt.answers[index]!],
+                        }),
+                        style: TextStyle(color: _colors.error, fontSize: 11),
                       ),
+                      RichContent(
+                        tr('Correct answer: {answer}', {
+                          'answer': question.options[question.correctAnswer],
+                        }),
+                        style: TextStyle(color: _colors.success, fontSize: 11),
+                      ),
+                      if (question.explanation.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        RichContent(
+                          question.explanation,
+                          style: TextStyle(
+                            color: _colors.secondaryText,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -379,13 +401,13 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
     child: Text(
       message,
       textAlign: TextAlign.center,
-      style: const TextStyle(color: AppColors.secondaryText, fontSize: 12),
+      style: TextStyle(color: _colors.secondaryText, fontSize: 12),
     ),
   );
   BoxDecoration _card() => BoxDecoration(
-    color: Colors.white,
+    color: _colors.surface,
     borderRadius: BorderRadius.circular(16),
-    border: Border.all(color: const Color(0xFFDCE4F0)),
+    border: Border.all(color: _colors.border),
     boxShadow: [
       BoxShadow(
         color: Colors.black.withValues(alpha: .035),
@@ -404,22 +426,22 @@ class _ScoreRing extends StatelessWidget {
     width: 102,
     height: 102,
     child: CustomPaint(
-      painter: _RingPainter(score),
+      painter: _RingPainter(score, AppPalette.of(context).divider),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
             '${score.round()}%',
-            style: const TextStyle(
-              color: AppColors.primaryText,
+            style: TextStyle(
+              color: AppPalette.of(context).text,
               fontSize: 23,
               fontWeight: FontWeight.w700,
             ),
           ),
-          const Text(
-            'SCORE',
+          Text(
+            tr('SCORE'),
             style: TextStyle(
-              color: AppColors.secondaryText,
+              color: AppPalette.of(context).secondaryText,
               fontSize: 9,
               fontWeight: FontWeight.w700,
             ),
@@ -431,15 +453,16 @@ class _ScoreRing extends StatelessWidget {
 }
 
 class _RingPainter extends CustomPainter {
-  _RingPainter(this.score);
+  _RingPainter(this.score, this.track);
   final double score;
+  final Color track;
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2 - 6;
     final rect = Rect.fromCircle(center: center, radius: radius);
     final base = Paint()
-      ..color = const Color(0xFFE2E8F0)
+      ..color = track
       ..style = PaintingStyle.stroke
       ..strokeWidth = 8;
     final progress = Paint()
@@ -461,5 +484,5 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RingPainter oldDelegate) =>
-      oldDelegate.score != score;
+      oldDelegate.score != score || oldDelegate.track != track;
 }

@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 class StudyBlockModel {
   const StudyBlockModel({
     required this.blockId,
@@ -30,9 +28,7 @@ class StudyBlockModel {
     courseName: map['courseName'] as String? ?? '',
     courseCode: map['courseCode'] as String? ?? '',
     topic: map['topic'] as String? ?? '',
-    date: map['date'] is Timestamp
-        ? (map['date'] as Timestamp).toDate()
-        : DateTime.now(),
+    date: map['date'] is DateTime ? (map['date'] as DateTime) : DateTime.now(),
     startTime: map['startTime'] as String? ?? '4:00 PM',
     durationMinutes: (map['durationMinutes'] as num?)?.toInt() ?? 60,
     priority: map['priority'] as String? ?? 'Medium',
@@ -45,7 +41,7 @@ class StudyBlockModel {
     'courseName': courseName,
     'courseCode': courseCode,
     'topic': topic,
-    'date': Timestamp.fromDate(date),
+    'date': date,
     'startTime': startTime,
     'durationMinutes': durationMinutes,
     'priority': priority,
@@ -74,8 +70,8 @@ class StudyPlanModel {
   factory StudyPlanModel.fromMap(String id, Map<String, dynamic> map) =>
       StudyPlanModel(
         planId: id,
-        weekStartDate: map['weekStartDate'] is Timestamp
-            ? (map['weekStartDate'] as Timestamp).toDate()
+        weekStartDate: map['weekStartDate'] is DateTime
+            ? (map['weekStartDate'] as DateTime)
             : DateTime.now(),
         availableHoursPerWeek:
             (map['availableHoursPerWeek'] as num?)?.toInt() ?? 0,
@@ -86,19 +82,19 @@ class StudyPlanModel {
         priorities: (map['priorities'] as List<dynamic>? ?? const [])
             .map((value) => value.toString())
             .toList(),
-        generatedAt: map['generatedAt'] is Timestamp
-            ? (map['generatedAt'] as Timestamp).toDate()
+        generatedAt: map['generatedAt'] is DateTime
+            ? (map['generatedAt'] as DateTime)
             : DateTime.now(),
       );
 
   Map<String, dynamic> toMap() => {
     'planId': planId,
-    'weekStartDate': Timestamp.fromDate(weekStartDate),
+    'weekStartDate': weekStartDate,
     'availableHoursPerWeek': availableHoursPerWeek,
     'totalStudyBlocks': blocks.length,
     'totalStudyMinutes': totalStudyMinutes,
     'blocks': blocks.map((block) => block.toMap()).toList(),
     'priorities': priorities,
-    'generatedAt': FieldValue.serverTimestamp(),
+    'generatedAt': DateTime.now(),
   };
 }

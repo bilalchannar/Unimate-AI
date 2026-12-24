@@ -13,6 +13,7 @@ class AiMaterialController {
     required String courseName,
     required String mode,
     String? resourceId,
+    String? topic,
     String summaryType = 'Short',
     int questionCount = 10,
     String difficulty = 'Medium',
@@ -23,11 +24,14 @@ class AiMaterialController {
     courseName: courseName,
     mode: mode,
     resourceId: resourceId,
+    topic: topic,
     summaryType: summaryType,
     questionCount: questionCount,
     difficulty: difficulty,
   );
 
+  Future<List<SavedMaterial>> loadSaved() => _service.loadSaved();
+  Future<void> deleteSaved(SavedMaterial item) => _service.deleteSaved(item);
   Future<void> saveSummary(AiMaterialResult result, String type) =>
       _service.saveSummary(result, type);
   Future<void> saveNotes(AiMaterialResult result, String type) =>

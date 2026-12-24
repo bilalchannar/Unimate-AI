@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 class ResourceModel {
   const ResourceModel({
     required this.resourceId,
@@ -37,7 +35,7 @@ class ResourceModel {
       fileSize: (map['fileSize'] as num?)?.toInt() ?? 0,
       storagePath: map['storagePath'] as String? ?? '',
       pageCount: (map['pageCount'] as num?)?.toInt(),
-      uploadedAt: time is Timestamp ? time.toDate() : null,
+      uploadedAt: time is DateTime ? time : null,
     );
   }
 
@@ -51,7 +49,7 @@ class ResourceModel {
     'fileSize': fileSize,
     'storagePath': storagePath,
     'pageCount': pageCount,
-    'uploadedAt': FieldValue.serverTimestamp(),
-    'updatedAt': FieldValue.serverTimestamp(),
+    'uploadedAt': DateTime.now(),
+    'updatedAt': DateTime.now(),
   };
 }

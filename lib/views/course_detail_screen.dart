@@ -1,3 +1,5 @@
+import '../widgets/app_notice.dart';
+import '../widgets/unimate_logo.dart';
 import '../services/planner_service.dart';
 import '../services/resource_service.dart';
 
@@ -7,7 +9,9 @@ import 'package:go_router/go_router.dart';
 import '../controllers/courses_controller.dart';
 import '../models/course_model.dart';
 import '../routes/app_routes.dart';
-import '../theme/app_colors.dart';
+import '../l10n/tr.dart';
+import '../theme/app_palette.dart';
+import '../widgets/controller_scope.dart';
 import '../widgets/main_bottom_navigation.dart';
 
 class CourseDetailScreen extends StatefulWidget {
@@ -19,6 +23,7 @@ class CourseDetailScreen extends StatefulWidget {
 }
 
 class _CourseDetailScreenState extends State<CourseDetailScreen> {
+  AppPalette get _colors => AppPalette.of(context);
   final _controller = CoursesController();
   CourseModel? _course;
   bool _loading = true;
@@ -28,6 +33,12 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(CourseDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.courseId != widget.courseId) _load();
   }
 
   Future<void> _load() async {
@@ -45,25 +56,22 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     if (course == null) return;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: _colors.surface,
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(
-                Icons.edit_outlined,
-                color: AppColors.primary,
-              ),
-              title: const Text('Edit course'),
+              leading: Icon(Icons.edit_outlined, color: _colors.primary),
+              title: Text(tr('Edit course')),
               onTap: () {
                 Navigator.pop(sheetContext);
                 _editCourse(course);
               },
             ),
             ListTile(
-              leading: const Icon(Icons.delete_outline, color: AppColors.error),
-              title: const Text('Delete course'),
+              leading: Icon(Icons.delete_outline, color: _colors.error),
+              title: Text(tr('Delete course')),
               onTap: () {
                 Navigator.pop(sheetContext);
                 _confirmDelete(course);
@@ -85,80 +93,80 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     final form = GlobalKey<FormState>();
     final updated = await showDialog<CourseModel>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: Colors.white,
-          title: const Text('Edit course'),
-          content: Form(
-            key: form,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _editField(name, 'Course name'),
-                  _editField(code, 'Course code'),
-                  DropdownButtonFormField<int>(
-                    initialValue: hours.clamp(1, 6),
-                    decoration: const InputDecoration(
-                      labelText: 'Credit hours',
-                    ),
-                    items: List.generate(
-                      6,
-                      (i) => DropdownMenuItem(
-                        value: i + 1,
-                        child: Text('${i + 1}'),
+      builder: (dialogContext) => ControllerScope(
+        controllers: [name, code, instructor, description],
+        child: StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            backgroundColor: _colors.surface,
+            title: Text(tr('Edit course')),
+            content: Form(
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              key: form,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _editField(name, tr('Course name')),
+                    _editField(code, tr('Course code')),
+                    DropdownButtonFormField<int>(
+                      initialValue: hours.clamp(1, 6),
+                      decoration: InputDecoration(
+                        labelText: tr('Credit hours'),
                       ),
+                      items: List.generate(
+                        6,
+                        (i) => DropdownMenuItem(
+                          value: i + 1,
+                          child: Text('${i + 1}'),
+                        ),
+                      ),
+                      onChanged: (value) =>
+                          setDialogState(() => hours = value ?? hours),
                     ),
-                    onChanged: (value) =>
-                        setDialogState(() => hours = value ?? hours),
-                  ),
-                  Text('Course progress: $progress%'),
-                  Slider(
-                    value: progress.toDouble(),
-                    max: 100,
-                    divisions: 100,
-                    onChanged: (v) =>
-                        setDialogState(() => progress = v.round()),
-                  ),
-                  _editField(instructor, 'Instructor'),
-                  _editField(description, 'Description', required: false),
-                ],
+                    Text(tr('Course progress: {n}%', {'n': progress})),
+                    Slider(
+                      value: progress.toDouble(),
+                      max: 100,
+                      divisions: 100,
+                      onChanged: (v) =>
+                          setDialogState(() => progress = v.round()),
+                    ),
+                    _editField(instructor, tr('Instructor')),
+                    _editField(description, tr('Description'), required: false),
+                  ],
+                ),
               ),
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(tr('Cancel')),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (!form.currentState!.validate()) return;
+                  Navigator.pop(
+                    dialogContext,
+                    CourseModel(
+                      courseId: course.courseId,
+                      courseName: name.text,
+                      courseCode: code.text,
+                      creditHours: hours,
+                      instructor: instructor.text,
+                      description: description.text,
+                      syllabusUrl: course.syllabusUrl,
+                      syllabusFileName: course.syllabusFileName,
+                      progress: progress,
+                    ),
+                  );
+                },
+                child: Text(tr('Save')),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (!form.currentState!.validate()) return;
-                Navigator.pop(
-                  dialogContext,
-                  CourseModel(
-                    courseId: course.courseId,
-                    courseName: name.text,
-                    courseCode: code.text,
-                    creditHours: hours,
-                    instructor: instructor.text,
-                    description: description.text,
-                    syllabusUrl: course.syllabusUrl,
-                    syllabusFileName: course.syllabusFileName,
-                    progress: progress,
-                  ),
-                );
-              },
-              child: const Text('Save'),
-            ),
-          ],
         ),
       ),
     );
-    name.dispose();
-    code.dispose();
-    instructor.dispose();
-    description.dispose();
     if (updated == null) return;
     final error = await _controller.save(updated, existingId: course.courseId);
     if (!mounted) return;
@@ -166,7 +174,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       _notice(error);
       return;
     }
-    _notice('Course updated.');
+    _notice('Course updated.', success: true);
     await _load();
   }
 
@@ -174,22 +182,21 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: Colors.white,
-        title: const Text('Delete course?'),
+        backgroundColor: _colors.surface,
+        title: Text(tr('Delete course?')),
         content: Text(
-          'Remove ${course.courseName} from your courses? This cannot be undone.',
+          tr('Remove {title} from your courses? This cannot be undone.', {
+            'title': course.courseName,
+          }),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text(
-              'Delete',
-              style: TextStyle(color: AppColors.error),
-            ),
+            child: Text(tr('Delete'), style: TextStyle(color: _colors.error)),
           ),
         ],
       ),
@@ -201,19 +208,23 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       _notice(error);
       return;
     }
-    context.pop();
+    _notice('Course deleted.', success: true);
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.courses);
+    }
   }
 
-  void _notice(String message) =>
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+  void _notice(String message, {bool success = false}) =>
+      showNotice(context, message, success: success);
 
   @override
   Widget build(BuildContext context) {
     final course = _course;
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
+      backgroundColor: _colors.background,
+      body: BrandedArea(
         bottom: false,
         child: Center(
           child: ConstrainedBox(
@@ -222,9 +233,9 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
               children: [
                 Expanded(
                   child: _loading
-                      ? const Center(
+                      ? Center(
                           child: CircularProgressIndicator(
-                            color: AppColors.primary,
+                            color: _colors.primary,
                           ),
                         )
                       : course == null
@@ -232,10 +243,10 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Text('Course could not be found.'),
+                              Text(tr('Course could not be found.')),
                               TextButton(
                                 onPressed: () => context.go(AppRoutes.courses),
-                                child: const Text('Back to courses'),
+                                child: Text(tr('Back to courses')),
                               ),
                             ],
                           ),
@@ -246,28 +257,30 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                             Row(
                               children: [
                                 IconButton(
-                                  onPressed: () => context.pop(),
+                                  tooltip: tr('Back'),
+                                  onPressed: () => context.canPop()
+                                      ? context.pop()
+                                      : context.go(AppRoutes.courses),
                                   icon: const Icon(Icons.arrow_back),
                                 ),
                                 const SizedBox(width: 2),
-                                const Expanded(
+                                Expanded(
                                   child: Text(
-                                    'COURSE DETAIL',
+                                    tr('COURSE DETAIL'),
                                     style: TextStyle(
-                                      color: AppColors.primary,
+                                      color: _colors.primary,
                                       fontSize: 10,
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
                                 ),
                                 IconButton(
+                                  tooltip: tr('Course options'),
                                   onPressed: _showOptions,
                                   icon: const Icon(Icons.more_horiz),
                                   style: IconButton.styleFrom(
-                                    backgroundColor: Colors.white,
-                                    side: const BorderSide(
-                                      color: Color(0xFFDCE4F0),
-                                    ),
+                                    backgroundColor: _colors.surface,
+                                    side: BorderSide(color: _colors.border),
                                   ),
                                 ),
                               ],
@@ -275,17 +288,22 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                             const SizedBox(height: 5),
                             Text(
                               course.courseName,
-                              style: const TextStyle(
-                                color: AppColors.primaryText,
+                              style: TextStyle(
+                                color: _colors.text,
                                 fontSize: 27,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${course.courseCode}  ·  ${course.creditHours} credit hours',
-                              style: const TextStyle(
-                                color: AppColors.secondaryText,
+                              trJoin([
+                                course.courseCode,
+                                tr('{n} credit hours', {
+                                  'n': course.creditHours,
+                                }),
+                              ]),
+                              style: TextStyle(
+                                color: _colors.secondaryText,
                                 fontSize: 13,
                               ),
                             ),
@@ -303,9 +321,9 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                                 children: [
                                   Row(
                                     children: [
-                                      const Expanded(
+                                      Expanded(
                                         child: Text(
-                                          'Course progress',
+                                          tr('Course progress'),
                                           style: TextStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
@@ -314,8 +332,8 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                                       ),
                                       Text(
                                         '${course.progress}%',
-                                        style: const TextStyle(
-                                          color: AppColors.primary,
+                                        style: TextStyle(
+                                          color: _colors.primary,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
@@ -327,15 +345,15 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                                     child: LinearProgressIndicator(
                                       value: course.progress / 100,
                                       minHeight: 6,
-                                      backgroundColor: const Color(0xFFEAF0F6),
-                                      color: AppColors.primary,
+                                      backgroundColor: _colors.track,
+                                      color: _colors.primary,
                                     ),
                                   ),
                                   const SizedBox(height: 8),
-                                  const Text(
-                                    'Keep up the great work',
+                                  Text(
+                                    tr('Keep up the great work'),
                                     style: TextStyle(
-                                      color: AppColors.secondaryText,
+                                      color: _colors.secondaryText,
                                       fontSize: 11,
                                     ),
                                   ),
@@ -348,10 +366,10 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                             if (_tab == 0) _materials(course) else _futureTab(),
                             if (_tab == 0) ...[
                               const SizedBox(height: 22),
-                              const Text(
-                                'About this course',
+                              Text(
+                                tr('About this course'),
                                 style: TextStyle(
-                                  color: AppColors.primaryText,
+                                  color: _colors.text,
                                   fontSize: 19,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -365,37 +383,41 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                                   children: [
                                     Text(
                                       course.description.isEmpty
-                                          ? 'No course description provided.'
+                                          ? tr(
+                                              'No course description provided.',
+                                            )
                                           : course.description,
-                                      style: const TextStyle(
-                                        color: AppColors.secondaryText,
+                                      style: TextStyle(
+                                        color: _colors.secondaryText,
                                         fontSize: 12,
                                         height: 1.45,
                                       ),
                                     ),
-                                    const Padding(
+                                    Padding(
                                       padding: EdgeInsets.symmetric(
                                         vertical: 12,
                                       ),
                                       child: Divider(
                                         height: 1,
-                                        color: Color(0xFFDCE4F0),
+                                        color: _colors.border,
                                       ),
                                     ),
                                     Row(
                                       children: [
                                         Expanded(
                                           child: _aboutValue(
-                                            'INSTRUCTOR',
+                                            tr('INSTRUCTOR'),
                                             course.instructor.isEmpty
-                                                ? 'Not provided'
+                                                ? tr('Not provided')
                                                 : course.instructor,
                                           ),
                                         ),
                                         Expanded(
                                           child: _aboutValue(
-                                            'CREDITS',
-                                            '${course.creditHours} credit hours',
+                                            tr('CREDITS'),
+                                            tr('{n} credit hours', {
+                                              'n': course.creditHours,
+                                            }),
                                           ),
                                         ),
                                       ],
@@ -406,20 +428,18 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                               const SizedBox(height: 18),
                               OutlinedButton(
                                 onPressed: () => context.push(
-                                  '${AppRoutes.aiMaterialGenerator}?courseId=${Uri.encodeComponent(course.courseId)}',
+                                  '${AppRoutes.aiMaterialGenerator}?courseId=${Uri.encodeComponent(course.courseId)}&mode=notes',
                                 ),
                                 style: OutlinedButton.styleFrom(
                                   minimumSize: const Size.fromHeight(48),
-                                  foregroundColor: AppColors.primary,
-                                  side: const BorderSide(
-                                    color: Color(0xFFDCE4F0),
-                                  ),
+                                  foregroundColor: _colors.primary,
+                                  side: BorderSide(color: _colors.border),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                 ),
-                                child: const Text(
-                                  'Open AI notes',
+                                child: Text(
+                                  tr('Open AI notes'),
                                   style: TextStyle(fontWeight: FontWeight.w600),
                                 ),
                               ),
@@ -449,12 +469,12 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 9),
                   child: Text(
-                    labels[index],
+                    tr(labels[index]),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: _tab == index
-                          ? AppColors.primary
-                          : AppColors.secondaryText,
+                          ? _colors.primary
+                          : _colors.secondaryText,
                       fontSize: 12,
                       fontWeight: _tab == index
                           ? FontWeight.w600
@@ -468,14 +488,14 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
         ),
         Stack(
           children: [
-            const Divider(height: 1, color: Color(0xFFDCE4F0)),
+            Divider(height: 1, color: _colors.border),
             Align(
-              alignment: Alignment(-1 + _tab * (2 / 3), 0),
+              alignment: AlignmentDirectional(-1 + _tab * (2 / 3), 0),
               child: Container(
                 width: MediaQuery.sizeOf(context).width / 7,
                 height: 3,
                 decoration: BoxDecoration(
-                  color: AppColors.primary,
+                  color: _colors.primary,
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -490,7 +510,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     future: ResourceService().getResources(),
     builder: (context, snapshot) => Column(
       children: [
-        if (snapshot.hasError) const Text('Could not load course materials.'),
+        if (snapshot.hasError) Text(tr('Could not load course materials.')),
         if (snapshot.hasData)
           for (final file in snapshot.data!.where(
             (f) => f.courseId == course.courseId,
@@ -502,7 +522,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
             ),
         TextButton(
           onPressed: () => context.push(AppRoutes.resources),
-          child: const Text('Resources library'),
+          child: Text(tr('Resources library')),
         ),
       ],
     ),
@@ -518,22 +538,22 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
         return Column(
           children: [
             if (snapshot.hasError)
-              const Text('Could not load tasks.')
+              Text(tr('Could not load tasks.'))
             else if (items == null)
               const CircularProgressIndicator()
             else if (items.isEmpty)
-              const Text('No items yet.')
+              Text(tr('No items yet.'))
             else
               for (final t in items)
                 ListTile(
                   title: Text(t.title),
                   subtitle: Text(
-                    '${t.dueDate.toLocal().toString().split(" ").first} · ${t.dueTime}',
+                    trJoin([trDate('MMM d, y', t.dueDate), trTime(t.dueDate)]),
                   ),
                 ),
             TextButton(
               onPressed: () => context.go(AppRoutes.planner),
-              child: const Text('Open planner'),
+              child: Text(tr('Open planner')),
             ),
           ],
         );
@@ -546,8 +566,8 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     children: [
       Text(
         label,
-        style: const TextStyle(
-          color: AppColors.secondaryText,
+        style: TextStyle(
+          color: _colors.secondaryText,
           fontSize: 9,
           fontWeight: FontWeight.w700,
         ),
@@ -555,8 +575,8 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       const SizedBox(height: 4),
       Text(
         value,
-        style: const TextStyle(
-          color: AppColors.primaryText,
+        style: TextStyle(
+          color: _colors.text,
           fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
@@ -572,7 +592,8 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     child: TextFormField(
       controller: controller,
       validator: required
-          ? (value) => value == null || value.trim().isEmpty ? 'Required' : null
+          ? (value) =>
+                value == null || value.trim().isEmpty ? tr('Required') : null
           : null,
       decoration: InputDecoration(
         labelText: label,
@@ -581,9 +602,9 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     ),
   );
   BoxDecoration _cardDecoration() => BoxDecoration(
-    color: Colors.white,
+    color: _colors.surface,
     borderRadius: BorderRadius.circular(16),
-    border: Border.all(color: const Color(0xFFDCE4F0)),
+    border: Border.all(color: _colors.border),
     boxShadow: [
       BoxShadow(
         color: Colors.black.withValues(alpha: .035),

@@ -1,3 +1,9 @@
+import 'package:flutter/foundation.dart';
+
+import '../l10n/tr.dart';
+import '../widgets/app_notice.dart';
+import '../widgets/unimate_logo.dart';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -9,7 +15,9 @@ import '../models/course_model.dart';
 import '../routes/app_routes.dart';
 import '../services/resource_service.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
+import '../widgets/name_text.dart';
 
 class AiMaterialGeneratorScreen extends StatefulWidget {
   const AiMaterialGeneratorScreen({
@@ -30,6 +38,7 @@ class AiMaterialGeneratorScreen extends StatefulWidget {
 }
 
 class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
+  AppPalette get _colors => AppPalette.of(context);
   static const _pickResource = '__pick_pdf__';
   final _coursesController = CoursesController();
   final _materialController = AiMaterialController();
@@ -38,11 +47,17 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
   CourseModel? _course;
   String? _filePath;
   String? _resourceId;
+  String? _topic;
   String? _fileName;
   String _difficulty = 'Medium';
   bool _loading = true;
   bool _generating = false;
   String? _loadError;
+
+  String get _mainMode => switch (widget.initialMode) {
+    'summary' || 'notes' => widget.initialMode!,
+    _ => 'mcq',
+  };
 
   @override
   void initState() {
@@ -79,19 +94,20 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
             .where((item) => item.resourceId == widget.resourceId)
             .firstOrNull;
         if (resource == null) {
-          _loadError = 'This resource is no longer available.';
+          _loadError = tr('This resource is no longer available.');
         } else {
-          final file = await ResourceService().downloadToFile(resource);
+          final source = kIsWeb
+              ? await ResourceService().pdfData(resource)
+              : (await ResourceService().downloadToFile(resource)).path;
           _course = _courses
               .where((item) => item.courseId == resource.courseId)
               .firstOrNull;
-          _filePath = file.path;
+          _filePath = source;
           _resourceId = resource.resourceId;
           _fileName = resource.fileName;
         }
       } catch (_) {
-        _loadError =
-            'Could not download this PDF. Check your Firebase Storage access.';
+        _loadError = tr('Could not download this PDF. Check your file access.');
       }
     }
     if (mounted) setState(() => _loading = false);
@@ -99,15 +115,15 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.background,
-    body: SafeArea(
+    backgroundColor: _colors.background,
+    body: BrandedArea(
       bottom: false,
       child: Column(
         children: [
           Expanded(
             child: _loading
-                ? const Center(
-                    child: CircularProgressIndicator(color: AppColors.primary),
+                ? Center(
+                    child: CircularProgressIndicator(color: _colors.primary),
                   )
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(24, 12, 24, 18),
@@ -115,24 +131,29 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
                       Row(
                         children: [
                           IconButton(
-                            onPressed: () => context.pop(),
+                            tooltip: tr('Back'),
+                            onPressed: () => context.canPop()
+                                ? context.pop()
+                                : context.go(AppRoutes.aiTutor),
                             icon: const Icon(Icons.arrow_back),
                           ),
-                          const Text('AI TUTOR', style: _eyebrow),
+                          Text(tr('AI TUTOR'), style: _eyebrow),
                         ],
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        widget.initialMode == 'summary'
-                            ? 'Create an AI summary'
+                        widget.initialMode == 'attach'
+                            ? tr('Attach a PDF')
+                            : widget.initialMode == 'summary'
+                            ? tr('Create an AI summary')
                             : widget.initialMode == 'notes'
-                            ? 'Create AI notes'
-                            : 'Create a practice quiz',
+                            ? tr('Create AI notes')
+                            : tr('Create a practice quiz'),
                         style: _title,
                       ),
                       const SizedBox(height: 2),
-                      const Text(
-                        'Turn your resources into a smarter study session.',
+                      Text(
+                        tr('Turn your resources into a smarter study session.'),
                         style: _subtitle,
                       ),
                       const SizedBox(height: 24),
@@ -141,13 +162,13 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
                           padding: const EdgeInsets.only(bottom: 12),
                           child: Text(
                             _loadError!,
-                            style: const TextStyle(color: AppColors.error),
+                            style: TextStyle(color: _colors.error),
                           ),
                         ),
-                      const Text(
-                        'SELECT MATERIAL',
+                      Text(
+                        tr('SELECT MATERIAL'),
                         style: TextStyle(
-                          color: AppColors.secondaryText,
+                          color: _colors.secondaryText,
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
                         ),
@@ -156,45 +177,64 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
                       _courseSelector(),
                       const SizedBox(height: 10),
                       _resourceSelector(),
+                      if (widget.initialMode == 'attach')
+                        OutlinedButton.icon(
+                          onPressed: _pickPdf,
+                          icon: const Icon(Icons.attach_file),
+                          label: Text(tr('Choose PDF')),
+                        ),
+                      if (_filePath != null)
+                        TextButton(
+                          onPressed: () => setState(() {
+                            _filePath = null;
+                            _resourceId = null;
+                            _fileName = null;
+                          }),
+                          child: Text(tr('Remove attachment')),
+                        ),
                       const SizedBox(height: 20),
                       _questionCountCard(),
                       const SizedBox(height: 14),
                       _difficultyCard(),
                       const SizedBox(height: 26),
                       _generateButton(
-                        widget.initialMode ?? 'mcq',
+                        _mainMode,
                         widget.initialMode == 'summary'
-                            ? 'Generate summary'
+                            ? tr('Generate summary')
                             : widget.initialMode == 'notes'
-                            ? 'Generate notes'
-                            : 'Generate MCQs',
+                            ? tr('Generate notes')
+                            : tr('Generate MCQs'),
                       ),
                       const SizedBox(height: 7),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          TextButton(
-                            onPressed: _generating
-                                ? null
-                                : () => _generate('summary'),
-                            child: const Text('Generate summary'),
-                          ),
-                          TextButton(
-                            onPressed: _generating
-                                ? null
-                                : () => _generate('notes'),
-                            child: const Text('Generate notes'),
-                          ),
+                          for (final (mode, label) in [
+                            ('summary', tr('Generate summary')),
+                            ('notes', tr('Generate notes')),
+                            ('mcq', tr('Generate MCQs')),
+                          ])
+                            if (mode != _mainMode)
+                              TextButton(
+                                onPressed: _generating
+                                    ? null
+                                    : () => _generate(mode),
+                                child: Text(label),
+                              ),
                         ],
                       ),
                       Center(
                         child: Text(
                           _fileName == null
-                              ? 'AI-generated content requires a PDF and secure AI backend'
-                              : 'PDF selected · backend processes its content',
+                              ? tr(
+                                  'Use Resource > Enter a topic, then tap Use topic for notes or MCQs. Summaries require a PDF.',
+                                )
+                              : _topic != null
+                              ? tr('Topic selected · Notes and MCQs')
+                              : tr('PDF selected'),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: AppColors.secondaryText,
+                          style: TextStyle(
+                            color: _colors.secondaryText,
                             fontSize: 10,
                           ),
                         ),
@@ -217,12 +257,12 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: const Color(0xFFEEF2FF),
+            color: _colors.tint,
             borderRadius: BorderRadius.circular(11),
           ),
-          child: const Icon(
+          child: Icon(
             Icons.menu_book_outlined,
-            color: AppColors.primary,
+            color: _colors.primary,
             size: 20,
           ),
         ),
@@ -231,25 +271,23 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Course',
-                style: TextStyle(color: AppColors.secondaryText, fontSize: 10),
+              Text(
+                tr('Course'),
+                style: TextStyle(color: _colors.secondaryText, fontSize: 10),
               ),
               DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
                   isExpanded: true,
                   value: _course?.courseId,
-                  hint: const Text('Select a course'),
+                  hint: Text(tr('Select a course')),
                   items: _courses
                       .map(
                         (course) => DropdownMenuItem(
                           value: course.courseId,
-                          child: Text(
+                          child: NameText(
                             '${course.courseName} · ${course.courseCode}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.primaryText,
+                            style: TextStyle(
+                              color: _colors.text,
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                             ),
@@ -257,18 +295,21 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
                         ),
                       )
                       .toList(),
-                  onChanged: (id) {
-                    setState(() {
-                      _course = _courses
-                          .where((course) => course.courseId == id)
-                          .firstOrNull;
-                      if (widget.session == null) {
-                        _resourceId = null;
-                        _fileName = null;
-                        _filePath = null;
-                      }
-                    });
-                  },
+                  onChanged: _generating
+                      ? null
+                      : (id) {
+                          setState(() {
+                            _course = _courses
+                                .where((course) => course.courseId == id)
+                                .firstOrNull;
+                            if (widget.session == null) {
+                              _resourceId = null;
+                              _topic = null;
+                              _fileName = null;
+                              _filePath = null;
+                            }
+                          });
+                        },
                 ),
               ),
             ],
@@ -288,12 +329,12 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: const Color(0xFFF5F0FF),
+            color: _colors.pick(0xFFF5F0FF, 0xFF2A2350),
             borderRadius: BorderRadius.circular(11),
           ),
-          child: const Icon(
+          child: Icon(
             Icons.description_outlined,
-            color: AppColors.secondary,
+            color: _colors.secondary,
             size: 20,
           ),
         ),
@@ -302,21 +343,27 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Resource',
-                style: TextStyle(color: AppColors.secondaryText, fontSize: 10),
+              Text(
+                tr('Resource'),
+                style: TextStyle(color: _colors.secondaryText, fontSize: 10),
               ),
               DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
                   isExpanded: true,
-                  value: _filePath ?? _pickResource,
+                  value: _filePath == null ? _pickResource : 'selected',
                   items: [
+                    DropdownMenuItem(
+                      value: '__topic__',
+                      child: Text(tr('Enter a topic or study text')),
+                    ),
                     DropdownMenuItem(
                       value: _pickResource,
                       child: Text(
-                        _fileName ?? 'Choose a PDF from device',
-                        style: const TextStyle(
-                          color: AppColors.primaryText,
+                        _topic == null
+                            ? tr('Choose a PDF from device')
+                            : tr('Topic: {topic}', {'topic': _fileName!}),
+                        style: TextStyle(
+                          color: _colors.text,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -324,22 +371,23 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
                     ),
                     if (_filePath != null)
                       DropdownMenuItem(
-                        value: _filePath,
-                        child: Text(
-                          _fileName ?? 'Selected PDF',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.primaryText,
+                        value: 'selected',
+                        child: NameText(
+                          _fileName ?? tr('Selected PDF'),
+                          style: TextStyle(
+                            color: _colors.text,
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
                   ],
-                  onChanged: (value) {
-                    if (value == _pickResource) _pickPdf();
-                  },
+                  onChanged: _generating
+                      ? null
+                      : (value) {
+                          if (value == '__topic__') _enterTopic();
+                          if (value == _pickResource) _pickPdf();
+                        },
                 ),
               ),
             ],
@@ -357,11 +405,11 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'Number of questions',
+                tr('Number of questions'),
                 style: TextStyle(
-                  color: AppColors.primaryText,
+                  color: _colors.text,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
@@ -375,13 +423,13 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEEF2FF),
+                  color: _colors.tint,
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: Text(
                   '${value.round()}',
-                  style: const TextStyle(
-                    color: AppColors.primary,
+                  style: TextStyle(
+                    color: _colors.primary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -389,18 +437,25 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
             ),
           ],
         ),
-        Slider(
-          value: _count.value,
-          min: 5,
-          max: 20,
-          divisions: 15,
-          activeColor: AppColors.primary,
-          onChanged: (value) => _count.value = value,
+        ValueListenableBuilder<double>(
+          valueListenable: _count,
+          builder: (context, value, _) => Slider(
+            value: value,
+            min: 5,
+            max: 20,
+            divisions: 15,
+            label: '${value.round()}',
+            semanticFormatterCallback: (value) =>
+                tr('{n} questions', {'n': value.round()}),
+            activeColor: _colors.primary,
+            onChanged: (value) => _count.value = value,
+          ),
         ),
-        const Row(
+        Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text('5', style: _scaleText),
+            Text('10', style: _scaleText),
             Text('15', style: _scaleText),
             Text('20', style: _scaleText),
           ],
@@ -415,18 +470,18 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Difficulty',
+        Text(
+          tr('Difficulty'),
           style: TextStyle(
-            color: AppColors.primaryText,
+            color: _colors.text,
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 3),
-        const Text(
-          'Choose your challenge',
-          style: TextStyle(color: AppColors.secondaryText, fontSize: 11),
+        Text(
+          tr('Choose your challenge'),
+          style: TextStyle(color: _colors.secondaryText, fontSize: 11),
         ),
         const SizedBox(height: 11),
         Row(
@@ -434,28 +489,24 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
             final selected = _difficulty == value;
             return Expanded(
               child: Padding(
-                padding: const EdgeInsets.only(right: 7),
+                padding: const EdgeInsetsDirectional.only(end: 7),
                 child: OutlinedButton(
                   onPressed: () => setState(() => _difficulty = value),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 34),
                     padding: EdgeInsets.zero,
                     foregroundColor: selected
-                        ? AppColors.primary
-                        : AppColors.secondaryText,
-                    backgroundColor: selected
-                        ? const Color(0xFFEEF2FF)
-                        : Colors.white,
+                        ? _colors.primary
+                        : _colors.secondaryText,
+                    backgroundColor: selected ? _colors.tint : _colors.surface,
                     side: BorderSide(
-                      color: selected
-                          ? AppColors.primary
-                          : const Color(0xFFDCE4F0),
+                      color: selected ? _colors.primary : _colors.border,
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  child: Text(value, style: const TextStyle(fontSize: 11)),
+                  child: Text(tr(value), style: const TextStyle(fontSize: 11)),
                 ),
               ),
             );
@@ -490,7 +541,9 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
               )
             : const Icon(Icons.auto_awesome, size: 17, color: Colors.white),
         label: Text(
-          _generating ? 'Processing PDF…' : label,
+          _generating
+              ? (_topic == null ? tr('Processing PDF…') : tr('Generating…'))
+              : label,
           style: const TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.w600,
@@ -500,31 +553,81 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
     ),
   );
 
-  Future<void> _pickPdf() async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['pdf'],
+  Future<void> _enterTopic() async {
+    String text = '';
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Topic or study text')),
+        content: TextField(
+          maxLines: 5,
+          maxLength: 8000,
+          onChanged: (v) => text = v.trim(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(tr('Cancel')),
+          ),
+          TextButton(
+            onPressed: () {
+              if (text.isNotEmpty) Navigator.pop(ctx, text);
+            },
+            child: Text(tr('Use topic')),
+          ),
+        ],
+      ),
     );
-    if (!mounted || result.isEmpty) return;
-    final file = result.first;
-    final size = await file.length();
-    if (file.extension?.toLowerCase() != 'pdf' ||
-        size == null ||
-        size == 0 ||
-        size > 10 * 1024 * 1024 ||
-        file.path == null) {
-      _notice(
-        size != null && size > 10 * 1024 * 1024
-            ? 'PDF must be smaller than 10 MB.'
-            : 'Select a readable PDF stored on this device.',
-      );
-      return;
+    if (result != null && mounted) {
+      setState(() {
+        _topic = result;
+        _resourceId = null;
+        _filePath = null;
+        _fileName = String.fromCharCodes(result.runes.take(70));
+      });
     }
-    setState(() {
-      _filePath = file.path;
-      _resourceId = null;
-      _fileName = file.name;
-    });
+  }
+
+  Future<void> _pickPdf() async {
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+      );
+      if (!mounted || result.isEmpty) return;
+      final file = result.first;
+      final size = await file.length();
+      if (!mounted) return;
+      if (file.extension?.toLowerCase() != 'pdf' ||
+          size == null ||
+          size == 0 ||
+          size > 10 * 1024 * 1024 ||
+          (!kIsWeb && file.path == null)) {
+        _notice(
+          size != null && size > 10 * 1024 * 1024
+              ? 'PDF must be smaller than 10 MB.'
+              : 'Select a readable PDF stored on this device.',
+        );
+        return;
+      }
+      final path = kIsWeb
+          ? Uri.dataFromBytes(
+              await file.readAsBytes(),
+              mimeType: 'application/pdf',
+            ).toString()
+          : file.path;
+      if (!mounted) return;
+      setState(() {
+        _filePath = path;
+        _resourceId = null;
+        _topic = null;
+        _fileName = file.name;
+      });
+    } catch (_) {
+      if (mounted) {
+        _notice('Cannot open this PDF. Choose a readable file on your device.');
+      }
+    }
   }
 
   Future<void> _generate(String mode) async {
@@ -533,14 +636,21 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
       _notice('Select a course first.');
       return;
     }
-    if (_filePath == null || _fileName == null) {
-      _notice('Select a PDF resource first.');
+    if (_generating) return;
+    if ((_filePath == null && (_topic == null || mode == 'summary')) ||
+        _fileName == null) {
+      _notice(
+        mode == 'summary'
+            ? 'Select a PDF for a summary.'
+            : 'Select a PDF or use Resource > Enter a topic.',
+      );
       return;
     }
     setState(() => _generating = true);
     try {
       final result = await _materialController.generate(
-        filePath: _filePath!,
+        filePath: _filePath ?? '',
+        topic: _topic,
         fileName: _fileName!,
         courseId: course.courseId,
         courseName: course.courseName,
@@ -549,40 +659,55 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
         questionCount: _count.value.round(),
         difficulty: _difficulty,
       );
-      if (!mounted || result == null) return;
+      if (!mounted) return;
+      if (result == null) {
+        _notice('Could not generate study material. Try again.');
+        return;
+      }
+
       if (mode == 'mcq') {
         if (result.quizId == null) {
-          throw const FormatException('No quiz was returned.');
+          throw FormatException(tr('No quiz was returned.'));
         }
+        _notice('Practice quiz ready.', success: true);
         context.go(
           '${AppRoutes.quiz}?id=${Uri.encodeComponent(result.quizId!)}',
         );
       } else {
-        final session = MaterialSession(result: result, filePath: _filePath!);
+        _notice('Study material generated.', success: true);
+        final session = MaterialSession(
+          result: result,
+          filePath: _filePath ?? '',
+        );
         context.push(
           mode == 'summary' ? AppRoutes.aiSummary : AppRoutes.aiNotes,
           extra: session,
         );
       }
     } catch (error) {
-      if (mounted) _notice(error.toString().replaceFirst('Exception: ', ''));
+      if (mounted) {
+        _notice(
+          error is StateError
+              ? error.message
+              : 'Could not process your material. Check the file and retry.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _generating = false);
     }
   }
 
-  void _notice(String message) =>
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+  void _notice(String message, {bool success = false}) =>
+      showNotice(context, message, success: success);
   BoxDecoration _fieldDecoration() => BoxDecoration(
-    color: Colors.white,
+    color: _colors.surface,
     borderRadius: BorderRadius.circular(13),
-    border: Border.all(color: const Color(0xFFDCE4F0)),
+    border: Border.all(color: _colors.border),
   );
   BoxDecoration _cardDecoration() => BoxDecoration(
-    color: Colors.white,
+    color: _colors.surface,
     borderRadius: BorderRadius.circular(16),
-    border: Border.all(color: const Color(0xFFDCE4F0)),
+    border: Border.all(color: _colors.border),
     boxShadow: [
       BoxShadow(
         color: Colors.black.withValues(alpha: .035),
@@ -591,17 +716,16 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
       ),
     ],
   );
-}
 
-const _eyebrow = TextStyle(
-  color: AppColors.primary,
-  fontSize: 10,
-  fontWeight: FontWeight.w800,
-);
-const _title = TextStyle(
-  color: AppColors.primaryText,
-  fontSize: 25,
-  fontWeight: FontWeight.w700,
-);
-const _subtitle = TextStyle(color: AppColors.secondaryText, fontSize: 13);
-const _scaleText = TextStyle(color: AppColors.secondaryText, fontSize: 10);
+  TextStyle get _eyebrow => TextStyle(
+    color: _colors.primary,
+    fontSize: 10,
+    fontWeight: FontWeight.w800,
+  );
+  TextStyle get _title =>
+      TextStyle(color: _colors.text, fontSize: 25, fontWeight: FontWeight.w700);
+  TextStyle get _subtitle =>
+      TextStyle(color: _colors.secondaryText, fontSize: 13);
+  TextStyle get _scaleText =>
+      TextStyle(color: _colors.secondaryText, fontSize: 10);
+}

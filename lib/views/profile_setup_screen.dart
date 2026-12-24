@@ -1,3 +1,7 @@
+import '../l10n/tr.dart';
+import '../widgets/app_notice.dart';
+import '../widgets/unimate_logo.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -5,6 +9,7 @@ import '../controllers/auth_controller.dart';
 import '../models/student_model.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
   const ProfileSetupScreen({this.isEditing = false, super.key});
@@ -16,6 +21,7 @@ class ProfileSetupScreen extends StatefulWidget {
 }
 
 class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
+  AppPalette get _colors => AppPalette.of(context);
   static const _universities = [
     'COMSATS University Islamabad',
     'National University of Sciences and Technology',
@@ -160,8 +166,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     final current =
         _authController.studentProfile ??
         StudentModel(
-          uid: user.uid,
-          fullName: user.displayName ?? '',
+          uid: user.id,
+          fullName: (user.userMetadata?['full_name'] as String?) ?? '',
           email: user.email ?? '',
         );
     final error = await _authController.updateStudentProfile(
@@ -181,7 +187,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       _showMessage(error);
       return;
     }
-    if (widget.isEditing) _showMessage('Profile updated.');
+    _showMessage(
+      widget.isEditing ? tr('Profile updated.') : tr('Profile saved.'),
+      success: true,
+    );
     context.go(widget.isEditing ? AppRoutes.profile : AppRoutes.dashboard);
   }
 
@@ -199,20 +208,19 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     if (mounted) context.go(AppRoutes.login);
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
+  void _showMessage(String message, {bool success = false}) =>
+      showNotice(context, message, success: success);
 
   String? _required(String? value) {
-    if (value == null || value.trim().isEmpty) return 'This field is required.';
+    if (value == null || value.trim().isEmpty) {
+      return tr('This field is required.');
+    }
     return null;
   }
 
   String? _requiredSelection(String? value) {
     if (value == null || value.isEmpty) {
-      return 'Please select an option.';
+      return tr('Please select an option.');
     }
     return null;
   }
@@ -220,35 +228,33 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loadingProfile) {
-      return const Scaffold(
-        backgroundColor: AppColors.background,
-        body: Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
+      return Scaffold(
+        backgroundColor: _colors.background,
+        body: Center(child: CircularProgressIndicator(color: _colors.primary)),
       );
     }
 
     if (_loadError != null) {
       return Scaffold(
-        backgroundColor: AppColors.background,
-        body: SafeArea(
+        backgroundColor: _colors.background,
+        body: BrandedArea(
           child: Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.cloud_off_outlined,
-                    color: AppColors.secondaryText,
+                    color: _colors.secondaryText,
                     size: 36,
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Your profile could not be loaded.',
+                  Text(
+                    tr('Your profile could not be loaded.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: AppColors.primaryText,
+                      color: _colors.text,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -259,7 +265,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       _loadError = null;
                       _loadProfile();
                     }),
-                    child: const Text('Try again'),
+                    child: Text(tr('Try again')),
                   ),
                 ],
               ),
@@ -271,9 +277,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
+      backgroundColor: _colors.background,
+      body: BrandedArea(
         child: Form(
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           key: _formKey,
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
@@ -283,32 +290,33 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 Row(
                   children: [
                     IconButton(
+                      tooltip: tr('Back'),
                       onPressed: _goBack,
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints.tightFor(
                         width: 28,
                         height: 32,
                       ),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back_ios_new,
-                        color: AppColors.primaryText,
+                        color: _colors.text,
                         size: 18,
                       ),
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      'PROFILE SETUP',
+                      tr('PROFILE SETUP'),
                       style: textTheme.labelSmall?.copyWith(
-                        color: AppColors.primary,
+                        color: _colors.primary,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 0.2,
+                        letterSpacing: trSpacing(0.2),
                       ),
                     ),
                     const Spacer(),
                     Text(
-                      'STEP 1 OF 1',
+                      tr('STEP 1 OF 1'),
                       style: textTheme.labelSmall?.copyWith(
-                        color: AppColors.secondaryText,
+                        color: _colors.secondaryText,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -317,45 +325,47 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 const SizedBox(height: 12),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: const LinearProgressIndicator(
+                  child: LinearProgressIndicator(
                     value: 1,
                     minHeight: 4,
-                    backgroundColor: Color(0xFFE6EAF2),
-                    color: AppColors.primary,
+                    backgroundColor: _colors.track,
+                    color: _colors.primary,
                   ),
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  widget.isEditing ? 'Edit your profile' : 'Make it yours',
+                  widget.isEditing
+                      ? tr('Edit your profile')
+                      : tr('Make it yours'),
                   style: textTheme.headlineMedium?.copyWith(
-                    color: AppColors.primaryText,
+                    color: _colors.text,
                     fontSize: 29,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Tell us a little about your academic journey.',
+                  tr('Tell us a little about your academic journey.'),
                   style: textTheme.bodyMedium?.copyWith(
-                    color: AppColors.secondaryText,
+                    color: _colors.secondaryText,
                     fontSize: 14,
                   ),
                 ),
                 const SizedBox(height: 24),
-                _fieldLabel('Full name'),
+                _fieldLabel(tr('Full name')),
                 const SizedBox(height: 7),
                 _textInput(
                   controller: _fullNameController,
-                  hint: 'Enter your full name',
+                  hint: tr('Enter your full name'),
                   validator: _required,
                 ),
                 const SizedBox(height: 16),
-                _fieldLabel('University'),
+                _fieldLabel(tr('University')),
                 const SizedBox(height: 7),
                 _dropdown<String>(
                   value: _university,
                   options: _universityOptions,
-                  hint: 'Select your university',
+                  hint: tr('Select your university'),
                   validator: _requiredSelection,
                   onChanged: (value) => setState(() => _university = value),
                 ),
@@ -363,17 +373,17 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   const SizedBox(height: 10),
                   _textInput(
                     controller: _otherUniversityController,
-                    hint: 'Enter your university',
+                    hint: tr('Enter your university'),
                     validator: _required,
                   ),
                 ],
                 const SizedBox(height: 16),
-                _fieldLabel('Department'),
+                _fieldLabel(tr('Department')),
                 const SizedBox(height: 7),
                 _dropdown<String>(
                   value: _department,
                   options: _departmentOptions,
-                  hint: 'Select your department',
+                  hint: tr('Select your department'),
                   validator: _requiredSelection,
                   onChanged: (value) => setState(() => _department = value),
                 ),
@@ -381,21 +391,21 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   const SizedBox(height: 10),
                   _textInput(
                     controller: _otherDepartmentController,
-                    hint: 'Enter your department',
+                    hint: tr('Enter your department'),
                     validator: _required,
                   ),
                 ],
                 const SizedBox(height: 16),
-                _fieldLabel('Degree'),
+                _fieldLabel(tr('Degree')),
                 const SizedBox(height: 7),
                 Row(
                   children: ['BS', 'MS', 'PhD'].map((degree) {
                     final selected = _degree == degree;
                     return Expanded(
                       child: Padding(
-                        padding: EdgeInsets.only(
-                          right: degree == 'PhD' ? 0 : 6,
-                          left: degree == 'BS' ? 0 : 6,
+                        padding: EdgeInsetsDirectional.only(
+                          end: degree == 'PhD' ? 0 : 6,
+                          start: degree == 'BS' ? 0 : 6,
                         ),
                         child: SizedBox(
                           height: 44,
@@ -408,15 +418,15 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                             }),
                             style: OutlinedButton.styleFrom(
                               backgroundColor: selected
-                                  ? const Color(0xFFF0EFFF)
-                                  : Colors.white,
+                                  ? _colors.tint
+                                  : _colors.surface,
                               foregroundColor: selected
-                                  ? AppColors.primary
-                                  : AppColors.secondaryText,
+                                  ? _colors.primary
+                                  : _colors.secondaryText,
                               side: BorderSide(
                                 color: selected
-                                    ? AppColors.primary
-                                    : const Color(0xFFDCE4F0),
+                                    ? _colors.primary
+                                    : _colors.border,
                               ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
@@ -435,22 +445,22 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   }).toList(),
                 ),
                 const SizedBox(height: 16),
-                _fieldLabel('Semester'),
+                _fieldLabel(tr('Semester')),
                 const SizedBox(height: 7),
                 _dropdown<String>(
                   key: ValueKey(_degree),
                   value: _semester,
                   options: _semesterOptions,
-                  hint: 'Select semester',
+                  hint: tr('Select semester'),
                   validator: _requiredSelection,
                   onChanged: (value) => setState(() => _semester = value),
                 ),
                 const SizedBox(height: 16),
-                _fieldLabel('Student ID'),
+                _fieldLabel(tr('Student ID')),
                 const SizedBox(height: 7),
                 _textInput(
                   controller: _studentIdController,
-                  hint: 'Enter your student ID',
+                  hint: tr('Enter your student ID'),
                   validator: _required,
                   textCapitalization: TextCapitalization.characters,
                 ),
@@ -459,10 +469,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 const SizedBox(height: 16),
                 Center(
                   child: Text(
-                    'You can update these details anytime in Profile.',
+                    tr('You can update these details anytime in Profile.'),
                     textAlign: TextAlign.center,
                     style: textTheme.bodySmall?.copyWith(
-                      color: AppColors.secondaryText,
+                      color: _colors.secondaryText,
                       fontSize: 12,
                     ),
                   ),
@@ -473,7 +483,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     child: TextButton.icon(
                       onPressed: _signOut,
                       icon: const Icon(Icons.logout, size: 16),
-                      label: const Text('Sign out'),
+                      label: Text(tr('Sign out')),
                     ),
                   ),
                 ],
@@ -488,8 +498,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   Widget _fieldLabel(String label) {
     return Text(
       label,
-      style: const TextStyle(
-        color: AppColors.primaryText,
+      style: TextStyle(
+        color: _colors.text,
         fontSize: 13,
         fontWeight: FontWeight.w600,
       ),
@@ -508,19 +518,16 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       key: key,
       initialValue: value,
       isExpanded: true,
-      icon: const Icon(
-        Icons.keyboard_arrow_down,
-        color: AppColors.secondaryText,
-      ),
+      icon: Icon(Icons.keyboard_arrow_down, color: _colors.secondaryText),
       validator: validator,
       decoration: _inputDecoration(hint),
-      dropdownColor: Colors.white,
+      dropdownColor: _colors.surface,
       items: options
           .map(
             (option) => DropdownMenuItem<T>(
               value: option,
               child: Text(
-                option.toString(),
+                trOption(option.toString()),
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 14),
               ),
@@ -542,32 +549,32 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       textCapitalization: textCapitalization,
       validator: validator,
       decoration: _inputDecoration(hint),
-      style: const TextStyle(fontSize: 14, color: AppColors.primaryText),
+      style: TextStyle(fontSize: 14, color: _colors.text),
     );
   }
 
   InputDecoration _inputDecoration(String hint) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
+      hintStyle: TextStyle(color: _colors.hint, fontSize: 14),
       filled: true,
-      fillColor: Colors.white,
+      fillColor: _colors.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFDCE4F0)),
+        borderSide: BorderSide(color: _colors.border),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.primary),
+        borderSide: BorderSide(color: _colors.primary),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.error),
+        borderSide: BorderSide(color: _colors.error),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.error),
+        borderSide: BorderSide(color: _colors.error),
       ),
     );
   }
@@ -602,7 +609,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   ),
                 )
               : Text(
-                  widget.isEditing ? 'Save changes' : 'Continue',
+                  widget.isEditing ? tr('Save changes') : tr('Continue'),
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
         ),

@@ -47,6 +47,9 @@ abstract final class AppTheme {
         displayColor: text,
         fontFamily: 'Inter',
       ),
+      dialogTheme: brightness == Brightness.dark
+          ? DialogThemeData(backgroundColor: surface)
+          : null,
       cardTheme: CardThemeData(
         color: surface,
         elevation: 1,

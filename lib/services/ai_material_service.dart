@@ -1,5 +1,6 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'student_store.dart';
 
 import '../models/ai_material_model.dart';
 import '../models/quiz_model.dart';
@@ -9,23 +10,23 @@ import 'quiz_service.dart';
 class AiMaterialService {
   AiMaterialService({
     ApiService? api,
-    FirebaseFirestore? firestore,
-    FirebaseAuth? auth,
+    StudentStore? store,
+    GoTrueClient? auth,
     QuizService? quizzes,
   }) : _api = api ?? ApiService(),
-       _firestore = firestore ?? FirebaseFirestore.instance,
-       _auth = auth ?? FirebaseAuth.instance,
+       _store = store ?? StudentStore.instance,
+       _auth = auth ?? Supabase.instance.client.auth,
        _quizzes = quizzes ?? QuizService();
 
   final ApiService _api;
-  final FirebaseFirestore _firestore;
-  final FirebaseAuth _auth;
+  final StudentStore _store;
+  final GoTrueClient _auth;
   final QuizService _quizzes;
 
   String get _uid {
     final user = _auth.currentUser;
     if (user == null) throw StateError('Please sign in first.');
-    return user.uid;
+    return user.id;
   }
 
   Future<AiMaterialResult> generateContent({
@@ -35,6 +36,7 @@ class AiMaterialService {
     required String courseName,
     required String mode,
     String? resourceId,
+    String? topic,
     String summaryType = 'Short',
     int questionCount = 10,
     String difficulty = 'Medium',
@@ -46,6 +48,7 @@ class AiMaterialService {
       courseName: courseName,
       mode: mode,
       resourceId: resourceId,
+      topic: topic,
       summaryType: summaryType,
       questionCount: questionCount,
       difficulty: difficulty,
@@ -111,9 +114,9 @@ class AiMaterialService {
         'The PDF did not contain enough material to generate questions.',
       );
     }
-    if (raw.length > requestedCount) {
+    if (raw.length != requestedCount) {
       throw const FormatException(
-        'The AI returned more questions than requested. Please try again.',
+        'The AI returned a different number of questions. Please try again.',
       );
     }
     final result = <QuizQuestionModel>[];
@@ -162,11 +165,29 @@ class AiMaterialService {
     return result;
   }
 
+  Future<List<SavedMaterial>> loadSaved() async {
+    final store = _store.scope(_uid);
+    final (notes, summaries) = await (
+      store.collection('saved_notes').get(),
+      store.collection('saved_summaries').get(),
+    ).wait;
+    final oldest = DateTime.fromMillisecondsSinceEpoch(0);
+    return [
+      for (final row in notes.docs)
+        SavedMaterial.fromMap(row.id, row.data(), isSummary: false),
+      for (final row in summaries.docs)
+        SavedMaterial.fromMap(row.id, row.data(), isSummary: true),
+    ]..sort((a, b) => (b.savedAt ?? oldest).compareTo(a.savedAt ?? oldest));
+  }
+
+  Future<void> deleteSaved(SavedMaterial item) => _store
+      .scope(_uid)
+      .collection(item.isSummary ? 'saved_summaries' : 'saved_notes')
+      .doc(item.id)
+      .delete();
+
   Future<void> saveSummary(AiMaterialResult result, String type) async {
-    final collection = _firestore
-        .collection('students')
-        .doc(_uid)
-        .collection('saved_summaries');
+    final collection = _store.scope(_uid).collection('saved_summaries');
     final doc = collection.doc(
       Uri.encodeComponent('${result.courseId}|${result.resourceName}|$type'),
     );
@@ -183,17 +204,14 @@ class AiMaterialService {
       'definitions': result.definitions
           .map((item) => {'term': item.term, 'definition': item.definition})
           .toList(),
-      'updatedAt': FieldValue.serverTimestamp(),
+      'updatedAt': DateTime.now(),
     };
-    if (!existing.exists) data['createdAt'] = FieldValue.serverTimestamp();
-    await doc.set(data, SetOptions(merge: true));
+    if (!existing.exists) data['createdAt'] = DateTime.now();
+    await doc.set(data, merge: true);
   }
 
   Future<void> saveNotes(AiMaterialResult result, String type) async {
-    final collection = _firestore
-        .collection('students')
-        .doc(_uid)
-        .collection('saved_notes');
+    final collection = _store.scope(_uid).collection('saved_notes');
     final doc = collection.doc(
       Uri.encodeComponent('${result.courseId}|${result.resourceName}|$type'),
     );
@@ -209,9 +227,9 @@ class AiMaterialService {
       'documentTitle': result.documentTitle,
       'notesType': type,
       'topics': topics,
-      'updatedAt': FieldValue.serverTimestamp(),
+      'updatedAt': DateTime.now(),
     };
-    if (!existing.exists) data['createdAt'] = FieldValue.serverTimestamp();
-    await doc.set(data, SetOptions(merge: true));
+    if (!existing.exists) data['createdAt'] = DateTime.now();
+    await doc.set(data, merge: true);
   }
 }

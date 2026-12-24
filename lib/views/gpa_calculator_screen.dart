@@ -1,3 +1,6 @@
+import '../l10n/tr.dart';
+import '../widgets/app_notice.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,7 +12,9 @@ import '../routes/app_routes.dart';
 import '../services/academic_record_service.dart';
 
 import '../widgets/academic_header.dart';
+import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
+import '../widgets/name_text.dart';
 
 class GpaCalculatorScreen extends StatefulWidget {
   const GpaCalculatorScreen({super.key});
@@ -69,7 +74,9 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
       _previousCredits = (values['previousCreditHours'] as num?)?.toInt() ?? 0;
       _semester = profile?.currentSemester ?? '';
     } catch (_) {
-      _error = 'Academic data could not be loaded. Check your connection and try again.';
+      _error = tr(
+        'Academic data could not be loaded. Check your connection and try again.',
+      );
     }
     if (_coursesController.errorMessage != null) {
       _error = _coursesController.errorMessage;
@@ -112,6 +119,7 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
         'semesterGpa': _semesterGpa,
         'estimatedCgpa': _estimatedCgpa,
       });
+      if (mounted) _message('Academic record saved.', success: true);
     } catch (_) {
       if (mounted) {
         _message('Could not save your academic record. Check your connection.');
@@ -154,8 +162,8 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
           shrinkWrap: true,
           padding: const EdgeInsets.all(18),
           children: [
-            const Text(
-              'Add a course to GPA',
+            Text(
+              tr('Add a course to GPA'),
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 10),
@@ -184,8 +192,9 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
     final result = await showDialog<(double?, int)?>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Previous academic record'),
+        title: Text(tr('Previous academic record')),
         content: Form(
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           key: form,
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -195,8 +204,8 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(
-                  labelText: 'Previous CGPA (0.00–4.00)',
+                decoration: InputDecoration(
+                  labelText: tr('Previous CGPA (0.00–4.00)'),
                 ),
                 validator: (value) {
                   final number = double.tryParse(value ?? '');
@@ -204,7 +213,7 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                       !number.isFinite ||
                       number < 0 ||
                       number > 4) {
-                    return 'Enter a value from 0 to 4.';
+                    return tr('Enter a value from 0 to 4.');
                   }
                   return null;
                 },
@@ -212,13 +221,13 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
               TextFormField(
                 controller: credits,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Completed credit hours',
+                decoration: InputDecoration(
+                  labelText: tr('Completed credit hours'),
                 ),
                 validator: (value) {
                   final number = int.tryParse(value ?? '');
                   if (number == null || number < 0 || number > 300) {
-                    return 'Enter 0–300 hours.';
+                    return tr('Enter 0–300 hours.');
                   }
                   return null;
                 },
@@ -229,7 +238,7 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           TextButton(
             onPressed: () {
@@ -240,7 +249,7 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                 ));
               }
             },
-            child: const Text('Save'),
+            child: Text(tr('Save')),
           ),
         ],
       ),
@@ -285,20 +294,23 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(_error!, textAlign: TextAlign.center),
-                        TextButton(onPressed: _load, child: Text('Try again')),
+                        Text(tr(_error!), textAlign: TextAlign.center),
+                        TextButton(
+                          onPressed: _load,
+                          child: Text(tr('Try again')),
+                        ),
                       ],
                     ),
                   )
                 : ListView(
                     padding: EdgeInsets.fromLTRB(20, 13, 20, 18),
                     children: [
-                      Text('ACADEMIC TOOLS', style: _eyebrow),
+                      Text(tr('ACADEMIC TOOLS'), style: _eyebrow),
                       SizedBox(height: 4),
-                      Text('GPA / CGPA Calculator', style: _title),
+                      Text(tr('GPA / CGPA Calculator'), style: _title),
                       SizedBox(height: 2),
                       Text(
-                        'Estimate how this semester affects your CGPA.',
+                        tr('Estimate how this semester affects your CGPA.'),
                         style: _subtitle,
                       ),
                       SizedBox(height: 14),
@@ -307,18 +319,23 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                           Expanded(
                             child: _summaryCard(
                               Icons.trending_up,
-                              'Semester GPA',
+                              tr('Semester GPA'),
                               _semesterGpa,
-                              '$_semesterCredits semester credits',
+                              tr('{n} semester credits', {
+                                'n': _semesterCredits,
+                              }),
+                              highlighted: true,
                             ),
                           ),
                           SizedBox(width: 8),
                           Expanded(
                             child: _summaryCard(
                               Icons.layers_outlined,
-                              'Estimated CGPA',
+                              tr('Estimated CGPA'),
                               _estimatedCgpa,
-                              '${_previousCredits + _semesterCredits} cumulative credits',
+                              tr('{n} cumulative credits', {
+                                'n': _previousCredits + _semesterCredits,
+                              }),
                             ),
                           ),
                         ],
@@ -327,11 +344,14 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: Text('Semester courses', style: _section),
+                            child: Text(
+                              tr('Semester courses'),
+                              style: _section,
+                            ),
                           ),
                           if (_saving)
                             Padding(
-                              padding: EdgeInsets.only(right: 8),
+                              padding: EdgeInsetsDirectional.only(end: 8),
                               child: SizedBox(
                                 width: 12,
                                 height: 12,
@@ -353,7 +373,7 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                               ),
                             ),
                             child: Text(
-                              '4.0 scale',
+                              tr('4.0 scale'),
                               style: TextStyle(
                                 color: _colors.onSurfaceVariant,
                                 fontSize: 11,
@@ -371,10 +391,13 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                         child: OutlinedButton.icon(
                           onPressed: _addCourse,
                           icon: Icon(Icons.add, size: 17),
-                          label: Text('Add course'),
+                          label: Text(tr('Add course')),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: _colors.primary,
-                            side: BorderSide(color: Color(0xFFC7D2FE)),
+                            side: BorderSide(
+                              color: AppPalette.of(context)
+                                  .pick(0xFFC7D2FE, 0xFF3A4680),
+                            ),
                             backgroundColor: _colors.surface,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
@@ -397,17 +420,16 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
     IconData icon,
     String label,
     double? value,
-    String caption,
-  ) => Container(
+    String caption, {
+    bool highlighted = false,
+  }) => Container(
     padding: EdgeInsets.all(11),
     decoration: BoxDecoration(
-      color: label == 'Semester GPA'
-          ? _colors.primaryContainer
-          : _colors.surface,
+      color: highlighted ? _colors.primaryContainer : _colors.surface,
       borderRadius: BorderRadius.circular(15),
       border: Border.all(
-        color: label == 'Semester GPA'
-            ? Color(0xFFDCE4FF)
+        color: highlighted
+            ? AppPalette.of(context).pick(0xFFDCE4FF, 0xFF3A4680)
             : _colors.outlineVariant,
       ),
       boxShadow: [
@@ -452,7 +474,7 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
               ),
             ),
             Padding(
-              padding: EdgeInsets.only(left: 4, bottom: 2),
+              padding: EdgeInsetsDirectional.only(start: 4, bottom: 2),
               child: Text(
                 '/ 4.00',
                 style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 11),
@@ -477,7 +499,7 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
         padding: EdgeInsets.all(20),
         decoration: _card,
         child: Text(
-          'No courses in this semester yet. Add a course to get started.',
+          tr('No courses in this semester yet. Add a course to get started.'),
           textAlign: TextAlign.center,
           style: TextStyle(color: _colors.onSurfaceVariant),
         ),
@@ -490,23 +512,23 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
         children: [
           Row(
             children: [
-              Expanded(child: Text('Course', style: _tableHeader)),
+              Expanded(child: Text(tr('Course'), style: _tableHeader)),
               SizedBox(
-                width: 66,
+                width: 62,
+                child: Text(tr('Grade'), style: _tableHeader),
+              ),
+              SizedBox(width: 6),
+              SizedBox(
+                width: 54,
                 child: Text(
-                  'Grade',
-                  textAlign: TextAlign.center,
+                  tr('Credit hrs'),
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.visible,
                   style: _tableHeader,
                 ),
               ),
-              SizedBox(
-                width: 58,
-                child: Text(
-                  'Credit hrs',
-                  textAlign: TextAlign.center,
-                  style: _tableHeader,
-                ),
-              ),
+              SizedBox(width: 40),
             ],
           ),
           Divider(height: 14),
@@ -519,10 +541,8 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          NameText(
                             entry.course.courseName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -590,7 +610,7 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Remove from GPA calculator',
+                      tooltip: tr('Remove from GPA calculator'),
                       onPressed: () => _removeCourse(entry.course),
                       icon: Icon(
                         Icons.close,
@@ -633,13 +653,16 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Previous academic record',
+                tr('Previous academic record'),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               ),
               Text(
                 _previousCgpa == null
-                    ? 'Not set · first-semester estimate'
-                    : '${_previousCgpa!.toStringAsFixed(2)} CGPA over $_previousCredits credits',
+                    ? tr('Not set · first-semester estimate')
+                    : tr('{cgpa} CGPA over {n} credits', {
+                        'cgpa': _previousCgpa!.toStringAsFixed(2),
+                        'n': _previousCredits,
+                      }),
                 style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 11),
               ),
             ],
@@ -648,15 +671,14 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
         IconButton(
           onPressed: _editPreviousRecord,
           icon: Icon(Icons.edit_outlined, color: _colors.primary, size: 18),
-          tooltip: 'Edit previous record',
+          tooltip: tr('Edit previous record'),
         ),
       ],
     ),
   );
 
-  void _message(String value) =>
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(value)));
+  void _message(String value, {bool success = false}) =>
+      showNotice(context, value, success: success);
   BoxDecoration get _card => BoxDecoration(
     color: _colors.surface,
     borderRadius: BorderRadius.all(Radius.circular(15)),
@@ -669,7 +691,7 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
     color: _colors.primary,
     fontSize: 11,
     fontWeight: FontWeight.w700,
-    letterSpacing: 1.2,
+    letterSpacing: trSpacing(1.2),
   );
   TextStyle get _title => TextStyle(
     color: _colors.onSurface,

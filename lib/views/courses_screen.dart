@@ -1,3 +1,7 @@
+import '../l10n/tr.dart';
+import '../services/student_store.dart';
+import '../widgets/unimate_logo.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -5,6 +9,7 @@ import '../controllers/courses_controller.dart';
 import '../models/course_model.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
 
 class CoursesScreen extends StatefulWidget {
@@ -15,6 +20,7 @@ class CoursesScreen extends StatefulWidget {
 }
 
 class _CoursesScreenState extends State<CoursesScreen> {
+  AppPalette get _colors => AppPalette.of(context);
   final _controller = CoursesController();
   final _searchController = TextEditingController();
   String _query = '';
@@ -22,11 +28,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
   @override
   void initState() {
     super.initState();
+    StudentStore.changed.addListener(_load);
     _load();
   }
 
   @override
   void dispose() {
+    StudentStore.changed.removeListener(_load);
     _searchController.dispose();
     super.dispose();
   }
@@ -45,8 +53,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
+      backgroundColor: _colors.background,
+      body: BrandedArea(
         bottom: false,
         child: Center(
           child: ConstrainedBox(
@@ -55,58 +63,58 @@ class _CoursesScreenState extends State<CoursesScreen> {
               children: [
                 Expanded(
                   child: RefreshIndicator(
-                    color: AppColors.primary,
+                    color: _colors.primary,
                     onRefresh: _load,
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
                       children: [
-                        const Text('YOUR STUDY SPACE', style: _eyebrow),
+                        Text(tr('YOUR STUDY SPACE'), style: _eyebrow),
                         const SizedBox(height: 5),
-                        const Text('My courses', style: _title),
+                        Text(tr('My courses'), style: _title),
                         const SizedBox(height: 2),
-                        const Text(
-                          'Your learning, organized by course.',
+                        Text(
+                          tr('Your learning, organized by course.'),
                           style: _subtitle,
                         ),
                         const SizedBox(height: 10),
                         Align(
-                          alignment: Alignment.centerLeft,
+                          alignment: AlignmentDirectional.centerStart,
                           child: TextButton.icon(
                             onPressed: () => context.push(AppRoutes.resources),
                             icon: const Icon(
                               Icons.folder_open_outlined,
                               size: 17,
                             ),
-                            label: const Text('Resources library'),
+                            label: Text(tr('Resources library')),
                             style: TextButton.styleFrom(
-                              foregroundColor: AppColors.primary,
+                              foregroundColor: _colors.primary,
                               padding: EdgeInsets.zero,
                             ),
                           ),
                         ),
                         Align(
-                          alignment: Alignment.centerLeft,
+                          alignment: AlignmentDirectional.centerStart,
                           child: TextButton.icon(
                             onPressed: () => context.push(AppRoutes.attendance),
                             icon: const Icon(
                               Icons.fact_check_outlined,
                               size: 17,
                             ),
-                            label: const Text('Attendance calculator'),
+                            label: Text(tr('Attendance calculator')),
                             style: TextButton.styleFrom(
-                              foregroundColor: AppColors.primary,
+                              foregroundColor: _colors.primary,
                               padding: EdgeInsets.zero,
                             ),
                           ),
                         ),
                         Align(
-                          alignment: Alignment.centerLeft,
+                          alignment: AlignmentDirectional.centerStart,
                           child: TextButton.icon(
                             onPressed: () => context.push(AppRoutes.weakTopics),
                             icon: const Icon(Icons.insights_outlined, size: 17),
-                            label: const Text('Weak topics'),
+                            label: Text(tr('Weak topics')),
                             style: TextButton.styleFrom(
-                              foregroundColor: AppColors.primary,
+                              foregroundColor: _colors.primary,
                               padding: EdgeInsets.zero,
                             ),
                           ),
@@ -116,40 +124,43 @@ class _CoursesScreenState extends State<CoursesScreen> {
                           controller: _searchController,
                           onChanged: (value) => setState(() => _query = value),
                           decoration: InputDecoration(
-                            hintText: 'Search courses',
-                            prefixIcon: const Icon(
+                            hintText: tr('Search courses'),
+                            prefixIcon: Icon(
                               Icons.search,
-                              color: AppColors.secondaryText,
+                              color: _colors.secondaryText,
                             ),
                             filled: true,
-                            fillColor: Colors.white,
+                            fillColor: _colors.surface,
                             contentPadding: const EdgeInsets.symmetric(
                               vertical: 13,
                             ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(
-                                color: Color(0xFFDCE4F0),
-                              ),
+                              borderSide: BorderSide(color: _colors.border),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(
-                                color: Color(0xFFDCE4F0),
-                              ),
+                              borderSide: BorderSide(color: _colors.border),
                             ),
                           ),
                         ),
                         const SizedBox(height: 27),
                         Row(
                           children: [
-                            const Expanded(
-                              child: Text('CURRENT SEMESTER', style: _eyebrow),
+                            Expanded(
+                              child: Text(
+                                tr('CURRENT SEMESTER'),
+                                style: _eyebrow,
+                              ),
                             ),
                             Text(
-                              '${_controller.courses.length} ${_controller.courses.length == 1 ? 'course' : 'courses'}',
-                              style: const TextStyle(
-                                color: AppColors.secondaryText,
+                              trCount(
+                                _controller.courses.length,
+                                '{n} course',
+                                '{n} courses',
+                              ),
+                              style: TextStyle(
+                                color: _colors.secondaryText,
                                 fontSize: 12,
                               ),
                             ),
@@ -157,21 +168,26 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         ),
                         const SizedBox(height: 14),
                         if (_controller.isLoading)
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.all(36),
                             child: Center(
                               child: CircularProgressIndicator(
-                                color: AppColors.primary,
+                                color: _colors.primary,
                               ),
                             ),
                           )
                         else if (_controller.errorMessage != null)
-                          _message(_controller.errorMessage!, onRetry: _load)
+                          _message(
+                            tr(_controller.errorMessage!),
+                            onRetry: _load,
+                          )
                         else if (courses.isEmpty)
                           _message(
                             _query.isEmpty
-                                ? 'No courses yet. Add a course to get started.'
-                                : 'No courses match your search.',
+                                ? tr(
+                                    'No courses yet. Add a course to get started.',
+                                  )
+                                : tr('No courses match your search.'),
                           )
                         else
                           ...courses.asMap().entries.map(
@@ -179,7 +195,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                               padding: const EdgeInsets.only(bottom: 14),
                               child: _CourseCard(
                                 course: entry.value,
-                                color: _courseColor(entry.key),
+                                color: _courseColor(_colors, entry.key),
                                 onTap: () async {
                                   await context.push(
                                     '${AppRoutes.courseDetail}?id=${Uri.encodeComponent(entry.value.courseId)}',
@@ -194,16 +210,28 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     ),
                   ),
                 ),
-                const MainBottomNavigation(selectedIndex: 1),
               ],
             ),
           ),
         ),
       ),
+      bottomNavigationBar: const Align(
+        heightFactor: 1,
+        child: SizedBox(
+          width: 640,
+          child: MainBottomNavigation(selectedIndex: 1),
+        ),
+      ),
       floatingActionButton: FloatingActionButton(
+        tooltip: tr('Add course'),
         onPressed: () async {
           final saved = await context.push<bool>(AppRoutes.addCourse);
-          if (saved == true) await _load();
+          if (!mounted) return;
+          if (saved == true) {
+            _searchController.clear();
+            _query = '';
+          }
+          await _load();
         },
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
@@ -217,20 +245,31 @@ class _CoursesScreenState extends State<CoursesScreen> {
   Widget _message(String message, {VoidCallback? onRetry}) => Container(
     padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
     alignment: Alignment.center,
-    decoration: _cardDecoration(),
+    decoration: _cardDecoration(_colors),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           message,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: AppColors.secondaryText),
+          style: TextStyle(color: _colors.secondaryText),
         ),
         if (onRetry != null)
-          TextButton(onPressed: onRetry, child: const Text('Try again')),
+          TextButton(onPressed: onRetry, child: Text(tr('Try again'))),
       ],
     ),
   );
+
+  TextStyle get _eyebrow => TextStyle(
+    color: _colors.primary,
+    fontSize: 10,
+    fontWeight: FontWeight.w800,
+    letterSpacing: trSpacing(.15),
+  );
+  TextStyle get _title =>
+      TextStyle(color: _colors.text, fontSize: 27, fontWeight: FontWeight.w700);
+  TextStyle get _subtitle =>
+      TextStyle(color: _colors.secondaryText, fontSize: 13);
 }
 
 class _CourseCard extends StatelessWidget {
@@ -245,14 +284,14 @@ class _CourseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: Colors.white,
+    color: AppPalette.of(context).surface,
     borderRadius: BorderRadius.circular(17),
     child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(17),
       child: Container(
         padding: const EdgeInsets.fromLTRB(15, 14, 15, 14),
-        decoration: _cardDecoration(),
+        decoration: _cardDecoration(AppPalette.of(context)),
         child: Column(
           children: [
             Row(
@@ -273,34 +312,37 @@ class _CourseCard extends StatelessWidget {
                     children: [
                       Text(
                         course.courseName,
-                        style: const TextStyle(
-                          color: AppColors.primaryText,
+                        style: TextStyle(
+                          color: AppPalette.of(context).text,
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '${course.courseCode}  ·  ${course.creditHours} credit hours',
-                        style: const TextStyle(
-                          color: AppColors.secondaryText,
+                        trJoin([
+                          course.courseCode,
+                          tr('{n} credit hours', {'n': course.creditHours}),
+                        ]),
+                        style: TextStyle(
+                          color: AppPalette.of(context).secondaryText,
                           fontSize: 12,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: Color(0xFF94A3B8)),
+                Icon(Icons.chevron_right, color: AppPalette.of(context).hint),
               ],
             ),
             const SizedBox(height: 16),
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Course progress',
+                    tr('Course progress'),
                     style: TextStyle(
-                      color: AppColors.secondaryText,
+                      color: AppPalette.of(context).secondaryText,
                       fontSize: 12,
                     ),
                   ),
@@ -321,7 +363,7 @@ class _CourseCard extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: course.progress / 100,
                 minHeight: 5,
-                backgroundColor: const Color(0xFFEAF0F6),
+                backgroundColor: AppPalette.of(context).track,
                 color: color,
               ),
             ),
@@ -332,26 +374,13 @@ class _CourseCard extends StatelessWidget {
   );
 }
 
-const _eyebrow = TextStyle(
-  color: AppColors.primary,
-  fontSize: 10,
-  fontWeight: FontWeight.w800,
-  letterSpacing: .15,
-);
-const _title = TextStyle(
-  color: AppColors.primaryText,
-  fontSize: 27,
-  fontWeight: FontWeight.w700,
-);
-const _subtitle = TextStyle(color: AppColors.secondaryText, fontSize: 13);
+Color _courseColor(AppPalette colors, int index) =>
+    [colors.primary, AppColors.accent, colors.secondary][index % 3];
 
-Color _courseColor(int index) =>
-    [AppColors.primary, AppColors.accent, AppColors.secondary][index % 3];
-
-BoxDecoration _cardDecoration() => BoxDecoration(
-  color: Colors.white,
+BoxDecoration _cardDecoration(AppPalette colors) => BoxDecoration(
+  color: colors.surface,
   borderRadius: BorderRadius.circular(17),
-  border: Border.all(color: const Color(0xFFDCE4F0)),
+  border: Border.all(color: colors.border),
   boxShadow: [
     BoxShadow(
       color: Colors.black.withValues(alpha: .035),

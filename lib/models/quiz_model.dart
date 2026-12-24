@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 class QuizQuestionModel {
   const QuizQuestionModel({
     required this.questionId,
@@ -87,7 +85,7 @@ class QuizModel {
     'durationMinutes': durationMinutes,
     'totalQuestions': questions.length,
     'questions': questions.map((question) => question.toMap()).toList(),
-    'updatedAt': FieldValue.serverTimestamp(),
+    'updatedAt': DateTime.now(),
   };
 }
 
@@ -124,9 +122,8 @@ class QuizAttemptModel {
   final List<QuizQuestionModel> questions;
 
   factory QuizAttemptModel.fromMap(String id, Map<String, dynamic> map) {
-    DateTime date(String key) => map[key] is Timestamp
-        ? (map[key] as Timestamp).toDate()
-        : DateTime.now();
+    DateTime date(String key) =>
+        map[key] is DateTime ? (map[key] as DateTime) : DateTime.now();
     return QuizAttemptModel(
       attemptId: id,
       quizId: map['quizId'] as String? ?? '',
@@ -205,8 +202,8 @@ class QuizAttemptModel {
     'incorrectCount': incorrectCount,
     'unansweredCount': unansweredCount,
     'scorePercentage': scorePercentage,
-    if (includeStartedAt) 'startedAt': Timestamp.fromDate(startedAt),
-    'submittedAt': Timestamp.fromDate(submittedAt),
+    if (includeStartedAt) 'startedAt': startedAt,
+    'submittedAt': submittedAt,
     'durationUsed': durationUsed,
     'questions': questions.map((question) => question.toMap()).toList(),
   };

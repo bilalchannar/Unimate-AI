@@ -1,21 +1,19 @@
+import '../l10n/tr.dart';
+import '../widgets/semester_label.dart';
+import '../widgets/app_notice.dart';
+import '../widgets/unimate_logo.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
-import '../controllers/study_assistant_controller.dart';
+import '../controllers/study_chat_controller.dart';
 import '../routes/app_routes.dart';
+import '../services/app_preferences.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
-
-class _ChatMessage {
-  const _ChatMessage({
-    required this.text,
-    required this.fromStudent,
-    required this.time,
-  });
-  final String text;
-  final bool fromStudent;
-  final DateTime time;
-}
+import '../widgets/rich_content.dart';
 
 class AiTutorScreen extends StatefulWidget {
   const AiTutorScreen({super.key});
@@ -24,15 +22,53 @@ class AiTutorScreen extends StatefulWidget {
 }
 
 class _AiTutorScreenState extends State<AiTutorScreen> {
-  final _controller = StudyAssistantController();
+  AppPalette get _colors => AppPalette.of(context);
+  final _chat = StudyChatController.instance;
   final _input = TextEditingController();
   final _scroll = ScrollController();
-  final List<_ChatMessage> _messages = [];
-  String _language = 'English';
-  bool _sending = false;
+  String _language = AppPreferences.instance.language;
+  List<ChatMessage> get _messages => _chat.messages;
+  bool get _sending => _chat.isSending;
+
+  @override
+  void initState() {
+    super.initState();
+    _chat.addListener(_onChat);
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user != null) _chat.open(user.id);
+    if (_messages.isNotEmpty) _scrollToEnd();
+  }
+
+  void _onChat() {
+    if (!mounted) return;
+    setState(() {});
+    _scrollToEnd();
+  }
+
+  Future<void> _clearChat() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Clear chat?')),
+        content: Text(tr('Remove all messages from this conversation?')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Clear')),
+          ),
+        ],
+      ),
+    );
+    if (yes == true) await _chat.clear();
+  }
 
   @override
   void dispose() {
+    _chat.removeListener(_onChat);
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -40,7 +76,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.background,
+    backgroundColor: _colors.background,
     resizeToAvoidBottomInset: true,
     body: SafeArea(
       bottom: false,
@@ -52,12 +88,27 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
               controller: _scroll,
               padding: const EdgeInsets.fromLTRB(20, 13, 20, 12),
               children: [
-                const Text('STUDY ASSISTANT', style: _eyebrow),
+                Text(tr('STUDY ASSISTANT'), style: _eyebrow),
                 const SizedBox(height: 4),
-                const Text('AI Tutor Chat', style: _title),
+                Row(
+                  children: [
+                    Expanded(child: Text(tr('AI Tutor Chat'), style: _title)),
+                    IconButton(
+                      tooltip: tr('Saved notes and summaries'),
+                      onPressed: () => context.push(AppRoutes.savedMaterials),
+                      icon: const Icon(Icons.bookmarks_outlined),
+                    ),
+                    if (_messages.isNotEmpty)
+                      IconButton(
+                        tooltip: tr('Clear chat'),
+                        onPressed: _sending ? null : _clearChat,
+                        icon: const Icon(Icons.delete_outline),
+                      ),
+                  ],
+                ),
                 const SizedBox(height: 2),
-                const Text(
-                  'Get unstuck, one question at a time.',
+                Text(
+                  tr('Get unstuck, one question at a time.'),
                   style: _subtitle,
                 ),
                 const SizedBox(height: 12),
@@ -66,10 +117,10 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                 _banner(),
                 const SizedBox(height: 12),
                 if (_messages.isEmpty) ...[
-                  const Text(
-                    'Suggested prompts',
+                  Text(
+                    tr('Suggested prompts'),
                     style: TextStyle(
-                      color: AppColors.primaryText,
+                      color: _colors.text,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -81,10 +132,12 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                       OutlinedButton.icon(
                         onPressed: _sending
                             ? null
-                            : () => _send('Quiz me on a topic I have studied.'),
+                            : () => _send(
+                                tr('Quiz me on a topic I have studied.'),
+                              ),
                         icon: const Icon(Icons.help_outline, size: 14),
-                        label: const Text(
-                          'Quiz me',
+                        label: Text(
+                          tr('Quiz me'),
                           style: TextStyle(fontSize: 11),
                         ),
                         style: _promptStyle(),
@@ -92,10 +145,10 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                       OutlinedButton.icon(
                         onPressed: _sending
                             ? null
-                            : () => _send('Explain a topic I am studying.'),
+                            : () => _send(tr('Explain a topic I am studying.')),
                         icon: const Icon(Icons.menu_book_outlined, size: 14),
-                        label: const Text(
-                          'Explain a topic',
+                        label: Text(
+                          tr('Explain a topic'),
                           style: TextStyle(fontSize: 11),
                         ),
                         style: _promptStyle(),
@@ -108,8 +161,8 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                           Icons.picture_as_pdf_outlined,
                           size: 14,
                         ),
-                        label: const Text(
-                          'Study a PDF',
+                        label: Text(
+                          tr('Study a PDF'),
                           style: TextStyle(fontSize: 11),
                         ),
                         style: _promptStyle(),
@@ -122,8 +175,8 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 5),
                       child: Text(
                         _timeLabel(_messages.first.time),
-                        style: const TextStyle(
-                          color: AppColors.secondaryText,
+                        style: TextStyle(
+                          color: _colors.secondaryText,
                           fontSize: 10,
                         ),
                       ),
@@ -131,7 +184,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                   ),
                   ..._messages.map(_messageBubble),
                   if (_sending)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 9),
                       child: Row(
                         children: [
@@ -141,14 +194,14 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                             height: 16,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: AppColors.primary,
+                              color: _colors.primary,
                             ),
                           ),
                           SizedBox(width: 8),
                           Text(
-                            'UniMate AI is thinking…',
+                            tr('UniMate AI is thinking…'),
                             style: TextStyle(
-                              color: AppColors.secondaryText,
+                              color: _colors.secondaryText,
                               fontSize: 11,
                             ),
                           ),
@@ -169,42 +222,15 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
   Widget _brandHeader() => Container(
     height: 64,
     padding: const EdgeInsets.symmetric(horizontal: 20),
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+    decoration: BoxDecoration(
+      color: _colors.surface,
+      border: Border(bottom: BorderSide(color: _colors.divider)),
     ),
     child: Row(
       children: [
-        Container(
-          width: 35,
-          height: 35,
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(11),
-          ),
-          child: const Icon(
-            Icons.school_outlined,
-            color: Colors.white,
-            size: 21,
-          ),
-        ),
+        const UniMateLogo(),
         const SizedBox(width: 9),
-        const Text(
-          'UniMate',
-          style: TextStyle(
-            color: AppColors.primaryText,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const Text(
-          ' AI',
-          style: TextStyle(
-            color: AppColors.primary,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        const UniMateWordmark(),
         const Spacer(),
         _semesterChip(),
       ],
@@ -213,53 +239,46 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
   Widget _semesterChip() => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     decoration: BoxDecoration(
-      color: const Color(0xFFEEF2FF),
+      color: _colors.tint,
       borderRadius: BorderRadius.circular(18),
     ),
-    child: const Row(
+    child: Row(
       children: [
-        Icon(Icons.calendar_month_outlined, color: AppColors.primary, size: 13),
+        Icon(Icons.calendar_month_outlined, color: _colors.primary, size: 13),
         SizedBox(width: 5),
-        Text(
-          'Semester 04',
-          style: TextStyle(
-            color: AppColors.primary,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        SemesterLabel(),
       ],
     ),
   );
 
   Widget _languageSelector() => Row(
     children: [
-      const Icon(Icons.language, color: AppColors.secondaryText, size: 15),
+      Icon(Icons.language, color: _colors.secondaryText, size: 15),
       const SizedBox(width: 6),
       ...['English', 'Urdu', 'Roman Urdu'].map(
         (language) => Padding(
-          padding: const EdgeInsets.only(right: 5),
+          padding: const EdgeInsetsDirectional.only(end: 5),
           child: ChoiceChip(
             label: Text(
-              language,
+              language == 'Urdu' ? 'اردو' : language,
               style: TextStyle(
                 fontSize: 10,
                 color: _language == language
-                    ? AppColors.primary
-                    : AppColors.secondaryText,
+                    ? _colors.primary
+                    : _colors.secondaryText,
               ),
             ),
             selected: _language == language,
             showCheckmark: false,
             onSelected: (_) => setState(() => _language = language),
-            backgroundColor: Colors.white,
-            selectedColor: const Color(0xFFEEF2FF),
+            backgroundColor: _colors.surface,
+            selectedColor: _colors.tint,
             side: BorderSide(
               color: _language == language
-                  ? const Color(0xFFDDE3FF)
-                  : const Color(0xFFDCE4F0),
+                  ? _colors.tintBorder
+                  : _colors.border,
             ),
-            visualDensity: VisualDensity.compact,
+            visualDensity: VisualDensity.standard,
           ),
         ),
       ),
@@ -285,18 +304,18 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'UNIMATE AI',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 9,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: .8,
+                  letterSpacing: trSpacing(.8),
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
-                'Your personal study tutor',
+              Text(
+                tr('Your personal study tutor'),
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 15,
@@ -304,8 +323,8 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                 ),
               ),
               const SizedBox(height: 2),
-              const Text(
-                'Get explanations, examples, and practice.',
+              Text(
+                tr('Get explanations, examples, and practice.'),
                 style: TextStyle(color: Colors.white, fontSize: 11),
               ),
             ],
@@ -324,7 +343,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
     ),
   );
 
-  Widget _messageBubble(_ChatMessage message) => Padding(
+  Widget _messageBubble(ChatMessage message) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
     child: Row(
       mainAxisAlignment: message.fromStudent
@@ -337,49 +356,53 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
             width: 29,
             height: 29,
             decoration: BoxDecoration(
-              color: const Color(0xFFEEF2FF),
+              color: _colors.tint,
               borderRadius: BorderRadius.circular(9),
             ),
-            child: const Icon(
-              Icons.auto_awesome,
-              color: AppColors.primary,
-              size: 15,
-            ),
+            child: Icon(Icons.auto_awesome, color: _colors.primary, size: 15),
           ),
         if (!message.fromStudent) const SizedBox(width: 7),
         Flexible(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
             decoration: BoxDecoration(
-              color: message.fromStudent ? AppColors.primary : Colors.white,
+              color: message.fromStudent ? AppColors.primary : _colors.surface,
               borderRadius: BorderRadius.circular(14),
               border: message.fromStudent
                   ? null
-                  : Border.all(color: const Color(0xFFDCE4F0)),
+                  : Border.all(color: _colors.border),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (!message.fromStudent)
-                  const Text(
+                  Text(
                     'UniMate AI',
                     style: TextStyle(
-                      color: AppColors.primary,
+                      color: _colors.primary,
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 if (!message.fromStudent) const SizedBox(height: 3),
-                Text(
-                  message.text,
-                  style: TextStyle(
-                    color: message.fromStudent
-                        ? Colors.white
-                        : AppColors.primaryText,
-                    fontSize: 12,
-                    height: 1.4,
+                if (message.fromStudent)
+                  Text(
+                    message.text,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      height: 1.4,
+                    ),
+                  )
+                else
+                  RichContent(
+                    message.text,
+                    style: TextStyle(
+                      color: _colors.text,
+                      fontSize: 12,
+                      height: 1.4,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -390,13 +413,13 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
 
   Widget _inputBar() => Container(
     padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
-    decoration: const BoxDecoration(color: AppColors.background),
+    decoration: BoxDecoration(color: _colors.background),
     child: Container(
       padding: const EdgeInsets.fromLTRB(8, 5, 6, 5),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _colors.surface,
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: const Color(0xFFDCE4F0)),
+        border: Border.all(color: _colors.border),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: .035),
@@ -408,10 +431,12 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
       child: Row(
         children: [
           IconButton(
-            onPressed: () => context.push(AppRoutes.aiMaterialGenerator),
-            icon: const Icon(
+            tooltip: tr('Attach a PDF for study'),
+            onPressed: () =>
+                context.push('${AppRoutes.aiMaterialGenerator}?mode=attach'),
+            icon: Icon(
               Icons.attach_file,
-              color: AppColors.secondaryText,
+              color: _colors.secondaryText,
               size: 18,
             ),
             visualDensity: VisualDensity.compact,
@@ -423,13 +448,13 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
               maxLines: 4,
               textInputAction: TextInputAction.send,
               onSubmitted: (_) => _send(),
-              decoration: const InputDecoration(
-                hintText: 'Ask a study question...',
+              decoration: InputDecoration(
+                hintText: tr('Ask a study question...'),
                 border: InputBorder.none,
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(vertical: 9),
                 hintStyle: TextStyle(
-                  color: AppColors.secondaryText,
+                  color: _colors.secondaryText,
                   fontSize: 12,
                 ),
               ),
@@ -437,6 +462,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
           ),
           const SizedBox(width: 5),
           IconButton.filled(
+            tooltip: tr('Send question'),
             onPressed: _sending ? null : () => _send(),
             style: IconButton.styleFrom(
               backgroundColor: AppColors.primary,
@@ -456,50 +482,20 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
     final text = (suggested ?? _input.text).trim();
     if (text.isEmpty || _sending) return;
     _input.clear();
-    setState(() {
-      _sending = true;
-      _messages.add(
-        _ChatMessage(text: text, fromStudent: true, time: DateTime.now()),
-      );
-    });
-    _scrollToEnd();
     try {
-      final history = _messages
-          .take(_messages.length - 1)
-          .map(
-            (message) => {
-              'role': message.fromStudent ? 'user' : 'assistant',
-              'message': message.text,
-            },
-          )
-          .toList();
-      final answer = await _controller.ask(
-        message: text,
-        language: _language,
-        history: history,
-      );
-      if (mounted) {
-        setState(
-          () => _messages.add(
-            _ChatMessage(
-              text: answer,
-              fromStudent: false,
-              time: DateTime.now(),
-            ),
-          ),
-        );
-      }
+      await _chat.send(text, language: _language);
     } catch (error) {
       if (mounted) {
-        final message =
-            error.toString().contains('401') || error.toString().contains('403')
-            ? 'Please sign in again to use the study tutor.'
-            : 'The secure AI service is unavailable. Configure the authenticated /ai/chat backend to send questions.';
+        final message = error is StateError
+            ? error.message
+            : error.toString().contains('401') ||
+                  error.toString().contains('403')
+            ? tr('Please sign in again to use the study tutor.')
+            : tr(
+                'The study tutor is unavailable. Check your connection and try again.',
+              );
         _notice(message);
       }
-    } finally {
-      if (mounted) setState(() => _sending = false);
-      _scrollToEnd();
     }
   }
 
@@ -515,33 +511,32 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
     });
   }
 
-  void _notice(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void _notice(String text, {bool success = false}) =>
+      showNotice(context, text, success: success);
   String _timeLabel(DateTime date) {
-    final hour = date.hour > 12 ? date.hour - 12 : date.hour;
-    final minute = date.minute.toString().padLeft(2, '0');
-    return 'Today, $hour:$minute ${date.hour >= 12 ? 'PM' : 'AM'}';
+    final day = DateUtils.isSameDay(date, DateTime.now())
+        ? tr('Today')
+        : trDate('MMM d', date);
+    return tr('{day}, {time}', {'day': day, 'time': trTime(date)});
   }
 
   ButtonStyle _promptStyle() => OutlinedButton.styleFrom(
-    foregroundColor: AppColors.primary,
-    backgroundColor: Colors.white,
+    foregroundColor: _colors.primary,
+    backgroundColor: _colors.surface,
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
     minimumSize: Size.zero,
-    side: const BorderSide(color: Color(0xFFDCE4F0)),
+    side: BorderSide(color: _colors.border),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
   );
-}
 
-const _eyebrow = TextStyle(
-  color: AppColors.primary,
-  fontSize: 10,
-  fontWeight: FontWeight.w800,
-  letterSpacing: .8,
-);
-const _title = TextStyle(
-  color: AppColors.primaryText,
-  fontSize: 27,
-  fontWeight: FontWeight.w700,
-);
-const _subtitle = TextStyle(color: AppColors.secondaryText, fontSize: 13);
+  TextStyle get _eyebrow => TextStyle(
+    color: _colors.primary,
+    fontSize: 10,
+    fontWeight: FontWeight.w800,
+    letterSpacing: trSpacing(.8),
+  );
+  TextStyle get _title =>
+      TextStyle(color: _colors.text, fontSize: 27, fontWeight: FontWeight.w700);
+  TextStyle get _subtitle =>
+      TextStyle(color: _colors.secondaryText, fontSize: 13);
+}

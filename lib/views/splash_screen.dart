@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../l10n/tr.dart';
 import '../controllers/auth_controller.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
 
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key});
+  const SplashScreen({super.key, this.authReturn = false});
+  final bool authReturn;
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -23,7 +25,18 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _checkLogin() async {
-    await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (!widget.authReturn) {
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+    } else if (_authController.currentUser == null &&
+        !Uri.base.queryParameters.containsKey('error')) {
+      try {
+        await _authController.authenticationChanges
+            .firstWhere((user) => user != null)
+            .timeout(const Duration(seconds: 12));
+      } catch (_) {
+        // Failed or cancelled exchange falls back to login.
+      }
+    }
     if (!mounted) return;
     final user = await _authController.getInitialUser();
     if (!mounted) return;
@@ -42,6 +55,9 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.authReturn) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -61,42 +77,17 @@ class _SplashScreenState extends State<SplashScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      SizedBox(
-                        width: 92,
-                        height: 76,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            const Icon(
-                              Icons.menu_book_outlined,
-                              color: Colors.white,
-                              size: 78,
-                            ),
-                            const Positioned(
-                              top: 0,
-                              right: 8,
-                              child: Icon(
-                                Icons.auto_awesome,
-                                color: Colors.white,
-                                size: 28,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-                      Text(
-                        'UniMate AI',
-                        style: Theme.of(context).textTheme.headlineMedium
-                            ?.copyWith(
-                              color: Colors.white,
-                              fontSize: 30,
-                              fontWeight: FontWeight.w700,
-                            ),
+                      Image.asset(
+                        'assets/images/unimate_splash_logo.png',
+                        width: 178,
+                        height: 185,
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.high,
                       ),
                       const SizedBox(height: 6),
-                      const Text(
-                        'Your Smart University Companion',
+                      const SizedBox(height: 6),
+                      Text(
+                        tr('Your Smart University Companion'),
                         style: TextStyle(color: Colors.white, fontSize: 15),
                         textAlign: TextAlign.center,
                       ),

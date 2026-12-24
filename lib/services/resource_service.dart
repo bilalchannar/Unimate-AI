@@ -1,8 +1,9 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
+import 'student_store.dart';
+
 import 'package:file_picker/file_picker.dart';
 
 import '../models/course_model.dart';
@@ -10,25 +11,25 @@ import '../models/resource_model.dart';
 
 class ResourceService {
   ResourceService({
-    FirebaseFirestore? firestore,
-    FirebaseAuth? auth,
-    FirebaseStorage? storage,
-  }) : _firestore = firestore ?? FirebaseFirestore.instance,
-       _auth = auth ?? FirebaseAuth.instance,
-       _storage = storage ?? FirebaseStorage.instance;
+    StudentStore? store,
+    GoTrueClient? auth,
+    StorageFileApi? storage,
+  }) : _store = store ?? StudentStore.instance,
+       _auth = auth ?? Supabase.instance.client.auth,
+       _storage =
+           storage ?? Supabase.instance.client.storage.from('unimate-files');
 
-  final FirebaseFirestore _firestore;
-  final FirebaseAuth _auth;
-  final FirebaseStorage _storage;
+  final StudentStore _store;
+  final GoTrueClient _auth;
+  final StorageFileApi _storage;
 
   String get _uid {
     final user = _auth.currentUser;
     if (user == null) throw StateError('Please sign in to view resources.');
-    return user.uid;
+    return user.id;
   }
 
-  CollectionReference<Map<String, dynamic>> _resources() =>
-      _firestore.collection('students').doc(_uid).collection('resources');
+  StudentCollection _resources() => _store.scope(_uid).collection('resources');
 
   Future<List<ResourceModel>> getResources() async {
     final snapshot = await _resources().orderBy('title').get();
@@ -74,71 +75,56 @@ class ResourceService {
       );
     }
     final doc = collection.doc();
-    final storagePath = 'students/$_uid/resources/${doc.id}/${doc.id}.pdf';
-    final reference = _storage.ref(storagePath);
-    final task = reference.putData(
+    final storagePath = '$_uid/resources/${doc.id}/${doc.id}.pdf';
+    onProgress(0);
+    await _storage.uploadBinary(
+      storagePath,
       bytes,
-      SettableMetadata(contentType: 'application/pdf'),
+      fileOptions: const FileOptions(contentType: 'application/pdf'),
     );
-    final listener = task.snapshotEvents.listen(
-      (snapshot) {
-        if (snapshot.totalBytes > 0) {
-          onProgress(snapshot.bytesTransferred / snapshot.totalBytes);
-        }
-      },
-      onError: (Object error) {
-        /* Awaiting task reports the upload error. */
-      },
+    final title = fileName.replaceFirst(
+      RegExp(r'\.pdf$', caseSensitive: false),
+      '',
+    );
+    final model = ResourceModel(
+      resourceId: doc.id,
+      courseId: course.courseId,
+      courseName: course.courseName,
+      title: title.isEmpty ? fileName : title,
+      fileName: fileName,
+      fileType: 'PDF',
+      fileSize: bytes.length,
+      storagePath: storagePath,
     );
     try {
-      await task;
-      final title = fileName.replaceFirst(
-        RegExp(r'\.pdf$', caseSensitive: false),
-        '',
-      );
-      final model = ResourceModel(
-        resourceId: doc.id,
-        courseId: course.courseId,
-        courseName: course.courseName,
-        title: title.isEmpty ? fileName : title,
-        fileName: fileName,
-        fileType: 'PDF',
-        fileSize: bytes.length,
-        storagePath: storagePath,
-      );
-      try {
-        await doc.set(model.toMap());
-      } catch (_) {
-        await reference.delete();
-        rethrow;
-      }
-      return doc.id;
-    } finally {
-      await listener.cancel();
+      await doc.set(model.toMap());
+    } catch (_) {
+      await _storage.remove([storagePath]);
+      rethrow;
     }
+    onProgress(1);
+    return doc.id;
   }
 
   Future<void> delete(ResourceModel resource) async {
     if (resource.storagePath.isNotEmpty) {
-      try {
-        await _storage.ref(resource.storagePath).delete();
-      } on FirebaseException catch (error) {
-        if (error.code != 'object-not-found') {
-          rethrow;
-        }
-      }
+      await _storage.remove([resource.storagePath]);
     }
     await _resources().doc(resource.resourceId).delete();
   }
 
+  Future<String> pdfData(ResourceModel resource) async => Uri.dataFromBytes(
+    await _storage.download(resource.storagePath),
+    mimeType: 'application/pdf',
+  ).toString();
+  Future<String> previewUrl(ResourceModel resource) =>
+      _storage.createSignedUrl(resource.storagePath, 300);
   Future<File> downloadToFile(ResourceModel resource) async {
     if (resource.storagePath.isEmpty) {
       throw StateError('This PDF is missing its storage location.');
     }
-    final data = await _storage
-        .ref(resource.storagePath)
-        .getData(10 * 1024 * 1024);
-    if (data == null || data.isEmpty) {
+    final data = await _storage.download(resource.storagePath);
+    if (data.isEmpty) {
       throw StateError('The PDF file is empty.');
     }
     final directory = await Directory.systemTemp.createTemp('unimate_');

@@ -1,5 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'api_service.dart';
+import 'app_preferences.dart';
+
+import 'student_store.dart';
 
 import '../models/course_model.dart';
 import '../models/planner_task_model.dart';
@@ -7,21 +11,19 @@ import '../models/quiz_model.dart';
 import '../models/study_plan_model.dart';
 
 class StudyPlanService {
-  StudyPlanService({FirebaseFirestore? firestore, FirebaseAuth? auth})
-    : _firestore = firestore ?? FirebaseFirestore.instance,
-      _auth = auth ?? FirebaseAuth.instance;
-  final FirebaseFirestore _firestore;
-  final FirebaseAuth _auth;
+  StudyPlanService({StudentStore? store, GoTrueClient? auth})
+    : _store = store ?? StudentStore.instance,
+      _auth = auth ?? Supabase.instance.client.auth;
+  final StudentStore _store;
+  final GoTrueClient _auth;
   String get _uid {
     final user = _auth.currentUser;
     if (user == null) throw StateError('Please sign in to make a study plan.');
-    return user.uid;
+    return user.id;
   }
 
-  CollectionReference<Map<String, dynamic>> get _student =>
-      _firestore.collection('students').doc(_uid).collection('courses');
-  CollectionReference<Map<String, dynamic>> get _plans =>
-      _firestore.collection('students').doc(_uid).collection('study_plans');
+  StudentCollection get _student => _store.scope(_uid).collection('courses');
+  StudentCollection get _plans => _store.scope(_uid).collection('study_plans');
 
   Future<StudyPlanModel?> getLatestPlan() async {
     final snapshot = await _plans.get();
@@ -30,8 +32,8 @@ class StudyPlanService {
       ..sort((a, b) {
         final aDate = a.data()['generatedAt'];
         final bDate = b.data()['generatedAt'];
-        final aTime = aDate is Timestamp ? aDate.millisecondsSinceEpoch : 0;
-        final bTime = bDate is Timestamp ? bDate.millisecondsSinceEpoch : 0;
+        final aTime = aDate is DateTime ? aDate.millisecondsSinceEpoch : 0;
+        final bTime = bDate is DateTime ? bDate.millisecondsSinceEpoch : 0;
         return bTime.compareTo(aTime);
       });
     return StudyPlanModel.fromMap(docs.first.id, docs.first.data());
@@ -41,6 +43,7 @@ class StudyPlanService {
     if (hours < 1 || hours > 40) {
       throw ArgumentError('Choose between 1 and 40 hours per week.');
     }
+    final owner = _uid;
     final coursesSnapshot = await _student.get();
     if (coursesSnapshot.docs.isEmpty) {
       throw StateError('Add a course before generating a study plan.');
@@ -48,16 +51,24 @@ class StudyPlanService {
     final courses = coursesSnapshot.docs
         .map((doc) => CourseModel.fromMap(doc.id, doc.data()))
         .toList();
-    final root = _firestore.collection('students').doc(_uid);
+    final root = _store.scope(_uid);
     final taskSnapshot = await root.collection('planner_tasks').get();
     final now = DateTime.now();
-    final occupied = taskSnapshot.docs
-        .where((d) => d.data()['taskType'] == 'Class')
-        .map((d) => PlannerTaskModel.fromMap(d.id, d.data()).dueDate);
+    final planned = [
+      for (final doc in taskSnapshot.docs)
+        PlannerTaskModel.fromMap(doc.id, doc.data()),
+    ];
+    final occupied = [
+      for (var day = 0; day <= 7; day++)
+        for (final lesson in PlannerTaskModel.classesOn(
+          DateTime(now.year, now.month, now.day + day),
+          planned,
+        ))
+          lesson.dueDate,
+    ];
     final slots = studySlots(now, occupied, hours);
     final tasks =
-        taskSnapshot.docs
-            .map((doc) => PlannerTaskModel.fromMap(doc.id, doc.data()))
+        planned
             .where(
               (task) =>
                   task.taskType != 'Class' &&
@@ -101,32 +112,38 @@ class StudyPlanService {
         weakTopics[entry.key] = (topicCourses[entry.key]!, accuracy);
       }
     }
-    final candidates =
-        <({CourseModel course, String topic, String priority})>[];
-    for (final entry in weakTopics.entries) {
-      final name = entry.key.split('::').last;
-      candidates.add((course: entry.value.$1, topic: name, priority: 'High'));
-    }
-    for (final task in tasks) {
-      final course = courses
-          .where((item) => item.courseId == task.courseId)
-          .firstOrNull;
-      if (course != null) {
-        candidates.add((
-          course: course,
-          topic: 'Prepare for ${task.title}',
-          priority: task.priority,
-        ));
-      }
-    }
-    if (candidates.isEmpty) {
-      for (final course in courses) {
-        candidates.add((
-          course: course,
-          topic: 'Review ${course.courseName} materials',
-          priority: 'Medium',
-        ));
-      }
+    final response = await ApiService().postAi(
+      '/ai/study-plan',
+      data: {
+        'language': AppPreferences.instance.language,
+        'slots': slots.map((t) => t.toIso8601String()).toList(),
+        'subjects': [
+          for (final c in courses)
+            {
+              'courseId': c.courseId,
+              'name': c.courseName,
+              'weak': weakTopics.entries
+                  .where((e) => e.value.$1.courseId == c.courseId)
+                  .map((e) => e.key.split('::').last)
+                  .take(50)
+                  .toList(),
+            },
+        ],
+        'deadlines': [
+          for (final t in tasks.take(100))
+            {
+              'courseId': t.courseId,
+              'title': t.title,
+              'kind': t.taskType,
+              'due': t.dueDate.toIso8601String(),
+              'priority': t.priority,
+            },
+        ],
+      },
+    );
+    final generated = response['blocks'] as List;
+    if (generated.length != hours || owner != _uid) {
+      throw StateError('The plan did not match this session.');
     }
     final count = hours;
     final monday = DateTime(now.year, now.month, now.day);
@@ -134,24 +151,12 @@ class StudyPlanService {
     for (var index = 0; index < count; index++) {
       final date = slots[index];
       final hour = date.hour;
-      final eligible = candidates
-          .where(
-            (c) => !tasks.any(
-              (t) =>
-                  t.courseId == c.course.courseId &&
-                  c.topic == 'Prepare for ${t.title}' &&
-                  t.dueDate.isBefore(date.add(const Duration(hours: 1))),
-            ),
-          )
-          .toList();
-      final fallback = courses[index % courses.length];
-      final candidate = eligible.isEmpty
-          ? (
-              course: fallback,
-              topic: 'Review ${fallback.courseName}',
-              priority: 'Medium',
-            )
-          : eligible[index % eligible.length];
+      final item = generated[index] as Map;
+      final candidate = (
+        course: courses.firstWhere((c) => c.courseId == item['courseId']),
+        topic: item['topic'] as String,
+        priority: item['priority'] as String,
+      );
       final displayHour = hour % 12 == 0 ? 12 : hour % 12;
       final period = hour >= 12 ? 'PM' : 'AM';
       final time = '$displayHour:00 $period';
@@ -169,16 +174,7 @@ class StudyPlanService {
         ),
       );
     }
-    final priorities = <String>[];
-    if (weakTopics.isNotEmpty) {
-      priorities.add('Revise ${weakTopics.length} weak quiz topics');
-    }
-    if (tasks.isNotEmpty) {
-      priorities.add(
-        'Prepare for ${tasks.length} upcoming deadline${tasks.length == 1 ? '' : 's'}',
-      );
-    }
-    if (priorities.isEmpty) priorities.add('Review enrolled course materials');
+    final priorities = List<String>.from(response['priorities'] as List);
     final reference = _plans.doc();
     final plan = StudyPlanModel(
       planId: reference.id,
@@ -188,7 +184,7 @@ class StudyPlanService {
       priorities: priorities,
       generatedAt: DateTime.now(),
     );
-    await reference.set(plan.toMap());
+    await reference.set({...plan.toMap(), 'source': 'gemini'});
     return plan;
   }
 }
@@ -200,7 +196,9 @@ List<DateTime> studySlots(DateTime now, Iterable<DateTime> classes, int count) {
     for (var day = 0; day < 7; day++) {
       final date = DateTime(now.year, now.month, now.day + day, hour);
       if (date.isAfter(now) &&
-          !classes.any((start) => start.difference(date).inMinutes.abs() < 60)) {
+          !classes.any(
+            (start) => start.difference(date).inMinutes.abs() < 60,
+          )) {
         slots.add(date);
       }
       if (slots.length == count) return slots..sort();

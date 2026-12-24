@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 class CourseModel {
   const CourseModel({
     required this.courseId,
@@ -48,9 +46,9 @@ class CourseModel {
       'syllabusUrl': syllabusUrl,
       'syllabusFileName': syllabusFileName,
       'progress': progress,
-      'updatedAt': FieldValue.serverTimestamp(),
+      'updatedAt': DateTime.now(),
     };
-    if (includeCreatedAt) data['createdAt'] = FieldValue.serverTimestamp();
+    if (includeCreatedAt) data['createdAt'] = DateTime.now();
     return data;
   }
 }

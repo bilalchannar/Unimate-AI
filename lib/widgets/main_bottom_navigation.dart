@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+
+import '../l10n/tr.dart';
+import '../theme/app_palette.dart';
+
 import 'package:go_router/go_router.dart';
 
 import '../routes/app_routes.dart';
@@ -20,7 +24,7 @@ class MainBottomNavigation extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+        border: Border(top: BorderSide(color: AppPalette.of(context).divider)),
       ),
       child: SafeArea(
         top: false,
@@ -29,36 +33,50 @@ class MainBottomNavigation extends StatelessWidget {
           child: Row(
             children: List.generate(_items.length, (index) {
               final item = _items[index];
-              final selected = selectedIndex == index;
+              final selected =
+                  GoRouterState.of(context).uri.path ==
+                  [
+                    AppRoutes.dashboard,
+                    AppRoutes.courses,
+                    AppRoutes.planner,
+                    AppRoutes.aiTutor,
+                    AppRoutes.profile,
+                  ][index];
               return Expanded(
-                child: InkWell(
-                  onTap: () => _navigate(context, index),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        item.$1,
-                        color: selected
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.onSurfaceVariant,
-                        size: 21,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        item.$2,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                child: Semantics(
+                  selected: selected,
+                  button: true,
+                  child: InkWell(
+                    onTap: () => _navigate(context, index),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          item.$1,
                           color: selected
                               ? Theme.of(context).colorScheme.primary
                               : Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontSize: 10,
-                          fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.w400,
+                          size: 21,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 2),
+                        Text(
+                          tr(item.$2),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: selected
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                            fontSize: 10,
+                            fontWeight: selected
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -70,6 +88,7 @@ class MainBottomNavigation extends StatelessWidget {
   }
 
   void _navigate(BuildContext context, int index) {
+    FocusManager.instance.primaryFocus?.unfocus();
     switch (index) {
       case 0:
         context.go(AppRoutes.dashboard);

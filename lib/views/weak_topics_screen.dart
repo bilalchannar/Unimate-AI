@@ -1,11 +1,17 @@
+import '../l10n/tr.dart';
+import '../widgets/icon_label.dart';
+import '../widgets/semester_label.dart';
+import '../widgets/unimate_logo.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../controllers/quiz_controller.dart';
 import '../models/quiz_model.dart';
 import '../routes/app_routes.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
+import '../widgets/rich_content.dart';
 
 class TopicAccuracy {
   const TopicAccuracy(this.topic, this.course, this.accuracy, this.quizId);
@@ -22,9 +28,11 @@ class WeakTopicsScreen extends StatefulWidget {
 }
 
 class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
+  AppPalette get _colors => AppPalette.of(context);
   final _controller = QuizController();
   List<QuizAttemptModel> _attempts = [];
   bool _loading = true;
+  bool _lowestFirst = true;
   @override
   void initState() {
     super.initState();
@@ -37,13 +45,17 @@ class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
-  List<TopicAccuracy> get _topics => topicAccuracy(_attempts);
+  List<TopicAccuracy> get _topics {
+    final lowestFirst = topicAccuracy(_attempts);
+    return _lowestFirst ? lowestFirst : lowestFirst.reversed.toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final topics = _topics;
     final weak = topics.where((topic) => topic.accuracy < 60).length;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: _colors.background,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -51,41 +63,41 @@ class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
             _brandHeader(),
             Expanded(
               child: _loading
-                  ? const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.primary,
-                      ),
+                  ? Center(
+                      child: CircularProgressIndicator(color: _colors.primary),
                     )
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
                       children: [
-                        const Text('LEARNING INSIGHTS', style: _eyebrow),
+                        Text(tr('LEARNING INSIGHTS'), style: _eyebrow),
                         const SizedBox(height: 4),
-                        const Text('Weak Topics', style: _title),
+                        Text(tr('Weak Topics'), style: _title),
                         const SizedBox(height: 2),
-                        const Text(
-                          'See what to revise from your quiz results.',
+                        Text(
+                          tr('See what to revise from your quiz results.'),
                           style: _subtitle,
                         ),
                         const SizedBox(height: 14),
                         if (_controller.errorMessage != null)
-                          _empty(_controller.errorMessage!)
+                          _empty(tr(_controller.errorMessage!))
                         else if (topics.isEmpty) ...[
                           _summary(0),
                           const SizedBox(height: 14),
                           _empty(
-                            'Your topic insights will appear here after you complete a quiz.',
+                            tr(
+                              'Your topic insights will appear here after you complete a quiz.',
+                            ),
                           ),
                         ] else ...[
                           _summary(weak),
                           const SizedBox(height: 15),
                           Row(
                             children: [
-                              const Expanded(
+                              Expanded(
                                 child: Text(
-                                  'Topic accuracy',
+                                  tr('Topic accuracy'),
                                   style: TextStyle(
-                                    color: AppColors.primaryText,
+                                    color: _colors.text,
                                     fontSize: 18,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -93,17 +105,17 @@ class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
                               ),
                               TextButton.icon(
                                 onPressed: () => setState(
-                                  () => topics.sort(
-                                    (a, b) => a.accuracy.compareTo(b.accuracy),
-                                  ),
+                                  () => _lowestFirst = !_lowestFirst,
                                 ),
                                 icon: const Icon(Icons.sort, size: 14),
-                                label: const Text(
-                                  'Lowest first',
-                                  style: TextStyle(fontSize: 10),
+                                label: Text(
+                                  _lowestFirst
+                                      ? tr('Lowest first')
+                                      : tr('Highest first'),
+                                  style: const TextStyle(fontSize: 10),
                                 ),
                                 style: TextButton.styleFrom(
-                                  foregroundColor: AppColors.secondaryText,
+                                  foregroundColor: _colors.secondaryText,
                                 ),
                               ),
                             ],
@@ -127,42 +139,15 @@ class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
   Widget _brandHeader() => Container(
     height: 64,
     padding: const EdgeInsets.symmetric(horizontal: 20),
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+    decoration: BoxDecoration(
+      color: _colors.surface,
+      border: Border(bottom: BorderSide(color: _colors.divider)),
     ),
     child: Row(
       children: [
-        Container(
-          width: 35,
-          height: 35,
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(11),
-          ),
-          child: const Icon(
-            Icons.school_outlined,
-            color: Colors.white,
-            size: 21,
-          ),
-        ),
+        const UniMateLogo(),
         const SizedBox(width: 9),
-        const Text(
-          'UniMate',
-          style: TextStyle(
-            color: AppColors.primaryText,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const Text(
-          ' AI',
-          style: TextStyle(
-            color: AppColors.primary,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        const UniMateWordmark(),
         const Spacer(),
         _semesterChip(),
       ],
@@ -171,29 +156,22 @@ class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
   Widget _semesterChip() => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     decoration: BoxDecoration(
-      color: const Color(0xFFEEF2FF),
+      color: _colors.tint,
       borderRadius: BorderRadius.circular(18),
     ),
-    child: const Row(
+    child: Row(
       children: [
-        Icon(Icons.calendar_month_outlined, color: AppColors.primary, size: 13),
+        Icon(Icons.calendar_month_outlined, color: _colors.primary, size: 13),
         SizedBox(width: 5),
-        Text(
-          'Semester 04',
-          style: TextStyle(
-            color: AppColors.primary,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        SemesterLabel(),
       ],
     ),
   );
   Widget _summary(int count) => Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: const Color(0xFFEEF2FF),
-      border: Border.all(color: const Color(0xFFDDE3FF)),
+      color: _colors.tint,
+      border: Border.all(color: _colors.tintBorder),
       borderRadius: BorderRadius.circular(15),
     ),
     child: Row(
@@ -202,13 +180,10 @@ class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: _colors.surface,
             borderRadius: BorderRadius.circular(12),
           ),
-          child: const Icon(
-            Icons.track_changes_outlined,
-            color: AppColors.primary,
-          ),
+          child: Icon(Icons.track_changes_outlined, color: _colors.primary),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -216,16 +191,20 @@ class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '$count ${count == 1 ? 'topic needs' : 'topics need'} attention',
-                style: const TextStyle(
-                  color: AppColors.primaryText,
+                trCount(
+                  count,
+                  '{n} topic needs attention',
+                  '{n} topics need attention',
+                ),
+                style: TextStyle(
+                  color: _colors.text,
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const Text(
-                'Start with topics below 60% accuracy.',
-                style: TextStyle(color: AppColors.secondaryText, fontSize: 11),
+              Text(
+                tr('Start with topics below 60% accuracy.'),
+                style: TextStyle(color: _colors.secondaryText, fontSize: 11),
               ),
             ],
           ),
@@ -236,10 +215,10 @@ class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
 
   Widget _topicCard(int index, TopicAccuracy topic) {
     final color = topic.accuracy < 60
-        ? AppColors.error
+        ? _colors.error
         : topic.accuracy < 80
         ? const Color(0xFFEA8A00)
-        : AppColors.success;
+        : _colors.success;
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
       child: Container(
@@ -252,13 +231,13 @@ class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
               height: 32,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
+                color: _colors.muted,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
                 '${index + 1}'.padLeft(2, '0'),
-                style: const TextStyle(
-                  color: AppColors.secondaryText,
+                style: TextStyle(
+                  color: _colors.secondaryText,
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                 ),
@@ -269,18 +248,18 @@ class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  RichContent(
                     topic.topic,
-                    style: const TextStyle(
-                      color: AppColors.primaryText,
+                    style: TextStyle(
+                      color: _colors.text,
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   Text(
                     topic.course,
-                    style: const TextStyle(
-                      color: AppColors.secondaryText,
+                    style: TextStyle(
+                      color: _colors.secondaryText,
                       fontSize: 10,
                     ),
                   ),
@@ -290,7 +269,7 @@ class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
                     child: LinearProgressIndicator(
                       value: (topic.accuracy / 100).clamp(0, 1),
                       color: color,
-                      backgroundColor: const Color(0xFFE8EEF5),
+                      backgroundColor: _colors.track,
                       minHeight: 4,
                       borderRadius: BorderRadius.circular(5),
                     ),
@@ -310,8 +289,8 @@ class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
                     color: color.withValues(alpha: .08),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text(
-                    '● ${topic.accuracy.round()}%',
+                  child: IconLabel.dot(
+                    '${topic.accuracy.round()}%',
                     style: TextStyle(
                       color: color,
                       fontSize: 10,
@@ -327,13 +306,20 @@ class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(58, 30),
                     padding: const EdgeInsets.symmetric(horizontal: 7),
-                    foregroundColor: AppColors.primary,
-                    side: const BorderSide(color: Color(0xFFCBD5FF)),
+                    foregroundColor: _colors.primary,
+                    side: BorderSide(
+                      color: _colors.pick(0xFFCBD5FF, 0xFF3A4680),
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(9),
                     ),
                   ),
-                  child: const Text('Revise →', style: TextStyle(fontSize: 10)),
+                  child: IconLabel(
+                    tr('Revise'),
+                    icon: Icons.arrow_forward,
+                    iconAfter: true,
+                    style: TextStyle(fontSize: 10),
+                  ),
                 ),
               ],
             ),
@@ -346,15 +332,27 @@ class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
   Widget _legend() => Container(
     padding: const EdgeInsets.symmetric(vertical: 9),
     decoration: BoxDecoration(
-      color: const Color(0xFFF1F5F9),
+      color: _colors.muted,
       borderRadius: BorderRadius.circular(12),
     ),
-    child: const Row(
+    child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
-        Text('🔴 <60% Focus', style: TextStyle(fontSize: 10)),
-        Text('🟠 60–79% Review', style: TextStyle(fontSize: 10)),
-        Text('🟢 80%+ Strong', style: TextStyle(fontSize: 10)),
+        IconLabel.dot(
+          tr('<60% Focus'),
+          iconColor: _colors.error,
+          style: const TextStyle(fontSize: 10),
+        ),
+        IconLabel.dot(
+          tr('60–79% Review'),
+          iconColor: const Color(0xFFEA8A00),
+          style: const TextStyle(fontSize: 10),
+        ),
+        IconLabel.dot(
+          tr('80%+ Strong'),
+          iconColor: _colors.success,
+          style: const TextStyle(fontSize: 10),
+        ),
       ],
     ),
   );
@@ -364,13 +362,13 @@ class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
     child: Text(
       text,
       textAlign: TextAlign.center,
-      style: const TextStyle(color: AppColors.secondaryText, fontSize: 12),
+      style: TextStyle(color: _colors.secondaryText, fontSize: 12),
     ),
   );
   BoxDecoration _card() => BoxDecoration(
-    color: Colors.white,
+    color: _colors.surface,
     borderRadius: BorderRadius.circular(15),
-    border: Border.all(color: const Color(0xFFDCE4F0)),
+    border: Border.all(color: _colors.border),
     boxShadow: [
       BoxShadow(
         color: Colors.black.withValues(alpha: .03),
@@ -379,20 +377,19 @@ class _WeakTopicsScreenState extends State<WeakTopicsScreen> {
       ),
     ],
   );
+
+  TextStyle get _eyebrow => TextStyle(
+    color: _colors.primary,
+    fontSize: 10,
+    fontWeight: FontWeight.w800,
+    letterSpacing: trSpacing(.8),
+  );
+  TextStyle get _title =>
+      TextStyle(color: _colors.text, fontSize: 27, fontWeight: FontWeight.w700);
+  TextStyle get _subtitle =>
+      TextStyle(color: _colors.secondaryText, fontSize: 13);
 }
 
-const _eyebrow = TextStyle(
-  color: AppColors.primary,
-  fontSize: 10,
-  fontWeight: FontWeight.w800,
-  letterSpacing: .8,
-);
-const _title = TextStyle(
-  color: AppColors.primaryText,
-  fontSize: 27,
-  fontWeight: FontWeight.w700,
-);
-const _subtitle = TextStyle(color: AppColors.secondaryText, fontSize: 13);
 List<TopicAccuracy> topicAccuracy(List<QuizAttemptModel> records) {
   final stats = <String, List<int>>{};
   final labels = <String, (String, String)>{};

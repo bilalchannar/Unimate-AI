@@ -1,19 +1,20 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'student_store.dart';
 
 import '../models/course_model.dart';
 
 class CourseService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final StudentStore _store = StudentStore.instance;
+  final GoTrueClient _auth = Supabase.instance.client.auth;
 
-  CollectionReference<Map<String, dynamic>> _coursesFor(String uid) =>
-      _firestore.collection('students').doc(uid).collection('courses');
+  StudentCollection _coursesFor(String uid) =>
+      _store.scope(uid).collection('courses');
 
   String get _uid {
     final user = _auth.currentUser;
     if (user == null) throw StateError('Please sign in to manage courses.');
-    return user.uid;
+    return user.id;
   }
 
   Future<List<CourseModel>> getCourses() async {
@@ -42,12 +43,12 @@ class CourseService {
         : collection.doc(existingId);
     final data = course.toMap(includeCreatedAt: existingId == null);
     data['courseId'] = reference.id;
-    await reference.set(data, SetOptions(merge: true));
+    await reference.set(data, merge: true);
     return reference.id;
   }
 
   Future<void> deleteCourse(String courseId) async {
-    final root = _firestore.collection('students').doc(_uid);
+    final root = _store.scope(_uid);
     for (final name in ['resources', 'planner_tasks']) {
       if ((await root
               .collection(name)
@@ -61,9 +62,6 @@ class CourseService {
         );
       }
     }
-    final batch = _firestore.batch();
-    batch.delete(root.collection('attendance').doc(courseId));
-    batch.delete(root.collection('courses').doc(courseId));
-    await batch.commit();
+    await root.deleteCourse(courseId);
   }
 }

@@ -11,16 +11,20 @@ class CoursesController {
   bool isLoading = true;
   String? errorMessage;
 
+  int _request = 0;
   Future<void> load() async {
+    final request = ++_request;
     isLoading = true;
     errorMessage = null;
     try {
-      courses = await _service.getCourses();
+      final list = await _service.getCourses();
+      if (request == _request) courses = list;
     } catch (_) {
+      if (request != _request) return;
       errorMessage =
           'Courses could not be loaded. Check your connection and try again.';
     } finally {
-      isLoading = false;
+      if (request == _request) isLoading = false;
     }
   }
 

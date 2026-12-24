@@ -1,24 +1,24 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'student_store.dart';
 
 import '../models/quiz_model.dart';
 
 class QuizService {
-  QuizService({FirebaseFirestore? firestore, FirebaseAuth? auth})
-    : _firestore = firestore ?? FirebaseFirestore.instance,
-      _auth = auth ?? FirebaseAuth.instance;
-  final FirebaseFirestore _firestore;
-  final FirebaseAuth _auth;
+  QuizService({StudentStore? store, GoTrueClient? auth})
+    : _store = store ?? StudentStore.instance,
+      _auth = auth ?? Supabase.instance.client.auth;
+  final StudentStore _store;
+  final GoTrueClient _auth;
   String get _uid {
     final user = _auth.currentUser;
     if (user == null) throw StateError('Please sign in first.');
-    return user.uid;
+    return user.id;
   }
 
-  CollectionReference<Map<String, dynamic>> get _quizzes =>
-      _firestore.collection('students').doc(_uid).collection('quizzes');
-  CollectionReference<Map<String, dynamic>> get _attempts =>
-      _firestore.collection('students').doc(_uid).collection('quiz_attempts');
+  StudentCollection get _quizzes => _store.scope(_uid).collection('quizzes');
+  StudentCollection get _attempts =>
+      _store.scope(_uid).collection('quiz_attempts');
 
   Future<List<QuizModel>> getQuizzes() async {
     final snapshot = await _quizzes.get();
