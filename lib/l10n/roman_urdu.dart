@@ -126,9 +126,12 @@ const romanUrdu = <String, String>{
   'Choose a PDF smaller than 10 MB.': '10 MB se choti PDF chunein.',
   'Select a PDF file.': 'Ek PDF file chunein.',
   'This file is not a readable PDF.': 'Yeh file parhne ke qabil PDF nahi.',
-  'Configure the secure AI server URL.': 'AI server ka secure URL set karein.',
   'Sign in again.': 'Dobara sign in karein.',
   'Empty AI response.': 'AI ka jawab khali aaya.',
+  'AI features are not set up in this version of the app.':
+      'App ke is version mein AI ki sahulatein mojood nahi hain.',
+  'UniMate could not start. Please try again.':
+      'UniMate shuru nahi ho saki. Dobara koshish karein.',
   'Request timed out. Try again.':
       'Waqt khatam ho gaya. Dobara koshish karein.',
   'Cannot reach the AI server. Check your connection.':
@@ -881,4 +884,50 @@ const romanUrdu = <String, String>{
       'Yeh link ghalat hai, ya page kahin aur chala gaya hai.',
   'Return home': 'Home par wapas jayein',
   '{n} hour': '{n} ghanta',
+
+  // Messages from backend/main.py.
+  'Send a bounded request. PDF limit is 10 MB.':
+      'Request bohat bari hai. PDF ki hadd 10 MB hai.',
+  'Server busy. Retry shortly.':
+      'Server masroof hai. Thori der baad koshish karein.',
+  'Invalid or expired sign-in.':
+      'Aap ka sign in khatam ho chuka hai. Dobara sign in karein.',
+  'Account verification temporarily unavailable.':
+      'Account ki tasdeeq abhi mumkin nahi. Thori der baad koshish karein.',
+  'Wait for your other AI request to finish.':
+      'Pehle apni doosri AI request mukammal hone dein.',
+  'Request limit reached. Retry in one minute.':
+      'Requests ki hadd poori ho gayi. Aik minute baad koshish karein.',
+  'Daily AI limit reached. Try again tomorrow.':
+      'Aaj ki AI ki hadd poori ho gayi. Kal dobara koshish karein.',
+  'The request took too long. Try again.':
+      'Request mein bohat zyada waqt laga. Dobara koshish karein.',
+  'Could not process request.': 'Request mukammal nahi ho saki.',
+  'Invalid or missing request fields.':
+      'Request ki kuch maloomat ghalat hain ya mojood nahi.',
+  'Gemini is not configured on the server.':
+      'Server par Gemini abhi set nahi hai.',
+  'Gemini timed out. Try a shorter request.':
+      'Gemini ne jawab mein bohat der lagayi. Mukhtasar request bhejein.',
+  'Gemini quota reached. Retry later.':
+      'Gemini ki hadd poori ho gayi. Baad mein koshish karein.',
+  'Gemini is busy right now. Try again in a minute.':
+      'Gemini abhi masroof hai. Aik minute baad koshish karein.',
+  'Gemini could not return a valid answer. Retry or check server configuration.':
+      'Gemini durust jawab nahi de saka. Dobara koshish karein.',
+  'Plan did not match your available hours or courses.':
+      'Plan aap ke dastyab ghanton ya courses ke mutabiq nahi tha.',
+  'PDF parsing timed out. Split the document.':
+      'PDF parhne mein bohat der lagi. Isay chhote hisson mein baantein.',
+  'No readable text on one or more pages. Run OCR first.': 'Aik ya zyada safhon par parhne ke qabil text nahi hai. Pehle OCR karein.',
+  'Use an unlocked, valid PDF up to 100 pages and 120,000 characters.': 'Baghair password ki durust PDF chunein, 100 safhon aur 120,000 huroof tak.',
+  'Invalid course, mode, language, difficulty or question count.':
+      'Course, zaban, mushkil ya sawalon ki tadaad durust nahi hai.',
+  'Choose one PDF file.': 'Aik PDF file chunein.',
+  'Choose a nonempty PDF up to 10 MB.':
+      '10 MB tak ki PDF chunein jo khali na ho.',
+  'Select a PDF or enter a study topic.':
+      'PDF chunein ya parhai ka mauzoo likhein.',
+  'Question count mismatch. Try fewer questions.':
+      'Sawalon ki tadaad poori nahi hui. Kam sawal muntakhib karein.',
 };

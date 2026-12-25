@@ -54,13 +54,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _error = null;
     });
     try {
-      _student = await _auth.loadCurrentStudentProfile();
-      _attendance = await _planner.getAttendanceRecords().catchError(
-        (_) => <AttendanceModel>[],
-      );
-      final academic = await AcademicRecordService().load().catchError(
-        (_) => <String, dynamic>{},
-      );
+      final (student, attendance, academic) = await (
+        _auth.loadCurrentStudentProfile(withPhoto: true),
+        _planner.getAttendanceRecords().catchError((_) => <AttendanceModel>[]),
+        AcademicRecordService().load().catchError((_) => <String, dynamic>{}),
+      ).wait;
+      _student = student;
+      _attendance = attendance;
       _academicGpa = (academic['semesterGpa'] as num?)?.toDouble();
       _academicCgpa = (academic['estimatedCgpa'] as num?)?.toDouble();
       if (_student == null) {
@@ -78,7 +78,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (_uploading) return;
     XFile? image;
     try {
-      image = await ImagePicker().pickImage(source: ImageSource.gallery);
+      // The photo is shown small, so a full camera picture is not needed.
+      image = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
     } catch (_) {
       if (mounted) _message('Cannot access photos.');
       return;
@@ -253,7 +259,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   radius: 32,
                   backgroundColor: _colors.primaryContainer,
                   backgroundImage: student.profilePhotoUrl.isNotEmpty
-                      ? NetworkImage(student.profilePhotoUrl)
+                      ? ResizeImage(
+                          NetworkImage(student.profilePhotoUrl),
+                          width: 256,
+                          policy: ResizeImagePolicy.fit,
+                        )
                       : null,
                   child: student.profilePhotoUrl.isEmpty
                       ? Icon(

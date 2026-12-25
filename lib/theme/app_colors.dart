@@ -16,7 +16,6 @@ abstract final class AppColors {
   static const darkSurface = Color(0xFF151C32);
   static const darkPrimary = Color(0xFF818CF8);
   static const darkSecondary = Color(0xFFA78BFA);
-  static const darkAccent = Color(0xFF22D3EE);
   static const darkText = Color(0xFFF8FAFC);
 
   static const signatureGradient = LinearGradient(

@@ -104,6 +104,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tasks = _visibleTasks;
     return Scaffold(
       backgroundColor: _colors.background,
       body: SafeArea(
@@ -195,7 +196,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
                         message: tr(_controller.errorMessage!),
                         onRetry: _load,
                       )
-                    else if (_visibleTasks.isEmpty)
+                    else if (tasks.isEmpty)
                       EmptyStateWidget(
                         icon: Icons.event_available_outlined,
                         message: tr(
@@ -204,7 +205,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
                         ),
                       )
                     else
-                      ..._visibleTasks.map(
+                      ...tasks.map(
                         (task) => Padding(
                           padding: const EdgeInsets.only(bottom: 9),
                           child: _taskCard(task),

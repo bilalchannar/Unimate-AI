@@ -57,7 +57,6 @@ class AppRoutes {
   static const weakTopics = '/learning/weak-topics';
   static const examReport = '/learning/exam-report';
   static const aiTutor = '/ai-tutor';
-  static const assignmentManager = '/assignments';
   static const aiStudyPlan = '/study-plan';
   static const aiMaterialGenerator = '/ai/materials/generate';
   static const aiSummary = '/ai/materials/summary';

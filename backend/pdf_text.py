@@ -1,9 +1,17 @@
 """Run PDF parsing in a disposable child process. Never print source to logs."""
+import contextlib
 import io
 import logging
 import sys
 from pypdf import PdfReader
 
+
+def limit_memory():
+    """A PDF that unpacks to something huge ends this process, not the server."""
+    if sys.platform == 'linux':
+        import resource
+        with contextlib.suppress(ValueError, OSError):
+            resource.setrlimit(resource.RLIMIT_AS, (1024 ** 3, 1024 ** 3))
 
 
 def extract(data):
@@ -29,6 +37,7 @@ def extract(data):
 
 if __name__ == '__main__':
     logging.disable(logging.CRITICAL)
+    limit_memory()
     try:
         sys.stdout.buffer.write(extract(sys.stdin.buffer.read()).encode())
     except LookupError:

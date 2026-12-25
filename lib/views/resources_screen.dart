@@ -145,14 +145,19 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
         return;
       }
       final file = await _resources.downloadToFile(resource);
-      if (!mounted) return;
-      await Navigator.push<void>(
-        context,
-        MaterialPageRoute(
-          builder: (_) =>
-              _PdfPreviewScreen(resource: resource, path: file.path),
-        ),
-      );
+      if (mounted) {
+        await Navigator.push<void>(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                _PdfPreviewScreen(resource: resource, path: file.path),
+          ),
+        );
+      }
+      // The copy on the phone is not needed after reading.
+      await file.parent
+          .delete(recursive: true)
+          .then<void>((_) {}, onError: (_) {});
     } catch (_) {
       if (mounted) {
         _notice(
@@ -211,19 +216,15 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final query = _query.toLowerCase();
+    final found = <String, List<ResourceModel>>{};
+    for (final item in _resources.resources) {
+      if ('${item.title} ${item.fileName}'.toLowerCase().contains(query)) {
+        found.putIfAbsent(item.courseId, () => []).add(item);
+      }
+    }
     final filteredCourses = _courses.courses
-        .map((course) {
-          final items = _resources.resources
-              .where(
-                (item) =>
-                    item.courseId == course.courseId &&
-                    ('${item.title} ${item.fileName}'.toLowerCase().contains(
-                      _query.toLowerCase(),
-                    )),
-              )
-              .toList();
-          return (course: course, items: items);
-        })
+        .map((course) => (course: course, items: found[course.courseId] ?? []))
         .where((group) => _query.isEmpty || group.items.isNotEmpty)
         .toList();
 
@@ -311,9 +312,14 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                     else if (filteredCourses.isEmpty)
                       _emptySearch()
                     else
-                      ...filteredCourses.map(
-                        (group) => _courseGroup(group.course, group.items),
-                      ),
+                      // Cards sit directly in the list, so that only the ones on
+                      // screen are drawn.
+                      for (final group in filteredCourses) ...[
+                        _courseTitle(group.course, group.items.length),
+                        if (group.items.isEmpty) _emptyCourse(group.course),
+                        for (final item in group.items) _resourceCard(item),
+                        const SizedBox(height: 27),
+                      ],
                     const SizedBox(height: 20),
                   ],
                 ),
@@ -326,35 +332,27 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     );
   }
 
-  Widget _courseGroup(CourseModel course, List<ResourceModel> items) {
-    if (_query.isNotEmpty && items.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 27),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            course.courseName,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: _colors.text,
-            ),
+  Widget _courseTitle(CourseModel course, int count) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          course.courseName,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: _colors.text,
           ),
-          const SizedBox(height: 2),
-          Text(
-            trCount(items.length, '{n} resource', '{n} resources'),
-            style: TextStyle(color: _colors.secondaryText, fontSize: 12),
-          ),
-          const SizedBox(height: 8),
-          if (items.isEmpty)
-            _emptyCourse(course)
-          else
-            ...items.map(_resourceCard),
-        ],
-      ),
-    );
-  }
+        ),
+        const SizedBox(height: 2),
+        Text(
+          trCount(count, '{n} resource', '{n} resources'),
+          style: TextStyle(color: _colors.secondaryText, fontSize: 12),
+        ),
+      ],
+    ),
+  );
 
   Widget _resourceCard(ResourceModel item) => Padding(
     padding: const EdgeInsets.only(bottom: 6),

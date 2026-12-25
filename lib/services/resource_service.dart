@@ -1,7 +1,9 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'dart:io';
+import 'dart:typed_data';
 
+import '../config/supabase_config.dart';
 import 'student_store.dart';
 
 import 'package:file_picker/file_picker.dart';
@@ -77,11 +79,13 @@ class ResourceService {
     final doc = collection.doc();
     final storagePath = '$_uid/resources/${doc.id}/${doc.id}.pdf';
     onProgress(0);
-    await _storage.uploadBinary(
-      storagePath,
-      bytes,
-      fileOptions: const FileOptions(contentType: 'application/pdf'),
-    );
+    await _storage
+        .uploadBinary(
+          storagePath,
+          bytes,
+          fileOptions: const FileOptions(contentType: 'application/pdf'),
+        )
+        .timeout(SupabaseConfig.fileWait);
     final title = fileName.replaceFirst(
       RegExp(r'\.pdf$', caseSensitive: false),
       '',
@@ -99,7 +103,11 @@ class ResourceService {
     try {
       await doc.set(model.toMap());
     } catch (_) {
-      await _storage.remove([storagePath]);
+      try {
+        await _storage.remove([storagePath]).timeout(SupabaseConfig.wait);
+      } catch (_) {
+        // The first error is the one that matters to the student.
+      }
       rethrow;
     }
     onProgress(1);
@@ -108,26 +116,49 @@ class ResourceService {
 
   Future<void> delete(ResourceModel resource) async {
     if (resource.storagePath.isNotEmpty) {
-      await _storage.remove([resource.storagePath]);
+      await _storage
+          .remove([resource.storagePath])
+          .timeout(SupabaseConfig.wait);
     }
     await _resources().doc(resource.resourceId).delete();
   }
 
   Future<String> pdfData(ResourceModel resource) async => Uri.dataFromBytes(
-    await _storage.download(resource.storagePath),
+    await _download(resource),
     mimeType: 'application/pdf',
   ).toString();
-  Future<String> previewUrl(ResourceModel resource) =>
-      _storage.createSignedUrl(resource.storagePath, 300);
+  Future<String> previewUrl(ResourceModel resource) => _storage
+      .createSignedUrl(resource.storagePath, 300)
+      .timeout(SupabaseConfig.wait);
+  Future<Uint8List> _download(ResourceModel resource) =>
+      _storage.download(resource.storagePath).timeout(SupabaseConfig.fileWait);
+
+  static const _folder = 'unimate_';
+
+  /// Removes PDFs that were opened earlier. They stay in the student's own
+  /// storage. This only clears the copies on the phone.
+  static Future<void> clearDownloads() async {
+    try {
+      await for (final item in Directory.systemTemp.list()) {
+        final name = item.path.split(Platform.pathSeparator).last;
+        if (item is Directory && name.startsWith(_folder)) {
+          await item.delete(recursive: true);
+        }
+      }
+    } on FileSystemException {
+      // The phone clears its temporary files as well.
+    }
+  }
+
   Future<File> downloadToFile(ResourceModel resource) async {
     if (resource.storagePath.isEmpty) {
       throw StateError('This PDF is missing its storage location.');
     }
-    final data = await _storage.download(resource.storagePath);
+    final data = await _download(resource);
     if (data.isEmpty) {
       throw StateError('The PDF file is empty.');
     }
-    final directory = await Directory.systemTemp.createTemp('unimate_');
+    final directory = await Directory.systemTemp.createTemp(_folder);
     final file = File('${directory.path}/material.pdf');
     await file.writeAsBytes(data, flush: true);
     return file;

@@ -2,12 +2,15 @@ import '../widgets/app_notice.dart';
 import '../widgets/unimate_logo.dart';
 import '../services/planner_service.dart';
 import '../services/resource_service.dart';
+import '../services/student_store.dart';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../controllers/courses_controller.dart';
 import '../models/course_model.dart';
+import '../models/planner_task_model.dart';
+import '../models/resource_model.dart';
 import '../routes/app_routes.dart';
 import '../l10n/tr.dart';
 import '../theme/app_palette.dart';
@@ -33,12 +36,24 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   CourseModel? _course;
   bool _loading = true;
   int _tab = 0;
+  // Kept here, because a request inside build() is sent again on every rebuild.
+  Future<List<ResourceModel>>? _files;
+  Future<List<PlannerTaskModel>>? _tasks;
 
   @override
   void initState() {
     super.initState();
+    StudentStore.changed.addListener(_reloadTabs);
     _load();
   }
+
+  @override
+  void dispose() {
+    StudentStore.changed.removeListener(_reloadTabs);
+    super.dispose();
+  }
+
+  void _reloadTabs() => setState(() => _files = _tasks = null);
 
   @override
   void didUpdateWidget(CourseDetailScreen oldWidget) {
@@ -47,7 +62,10 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _files = _tasks = null;
+    });
     try {
       _course = await _controller.getCourse(widget.courseId);
     } catch (_) {
@@ -515,7 +533,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   }
 
   Widget _materials(CourseModel course) => FutureBuilder(
-    future: ResourceService().getResources(),
+    future: _files ??= ResourceService().getResources(),
     builder: (context, snapshot) {
       final files = snapshot.data?.where((f) => f.courseId == course.courseId);
       return _tabList(
@@ -543,7 +561,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   Widget _futureTab() {
     final type = ['', 'Assignment', 'Quiz', 'Exam'][_tab];
     return FutureBuilder(
-      future: PlannerService().getTasks(),
+      future: _tasks ??= PlannerService().getTasks(),
       builder: (context, snapshot) {
         final tasks = snapshot.data?.where(
           (t) => t.courseId == widget.courseId && t.taskType == type,

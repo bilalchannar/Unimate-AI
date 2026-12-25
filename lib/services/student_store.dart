@@ -104,8 +104,19 @@ class StudentCollection {
     }
     return (docs: rows);
   }
+
+  /// The one record with the latest date in [key], without loading the others.
+  Future<StudentRow?> newest(String key) async {
+    final rows = await query
+        .order('payload->$key->>_date', ascending: false)
+        .limit(1);
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    return StudentRow(row['record_id'], _convert(row['payload'], false));
+  }
 }
 
+/// One saved record.
 class StudentRow {
   final String id;
   final Data _data;

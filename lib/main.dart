@@ -7,12 +7,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'routes/app_routes.dart';
 import 'widgets/app_notice.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app.dart';
 import 'services/account_service.dart';
 import 'services/app_preferences.dart';
 import 'services/notification_service.dart';
+import 'services/resource_service.dart';
 import 'config/supabase_config.dart';
 
 Future<void> main() async {
@@ -23,9 +25,16 @@ Future<void> main() async {
       query.containsKey('error') ||
       Uri.base.fragment.contains('access_token=');
   GoRouter.optionURLReflectsImperativeAPIs = true;
-  await initializeDateFormatting('ur');
-  await AppPreferences.instance.load();
-  await SupabaseConfig.initialize();
+  try {
+    await (
+      initializeDateFormatting('ur'),
+      AppPreferences.instance.load(),
+      SupabaseConfig.initialize(),
+    ).wait;
+  } catch (_) {
+    runApp(const StartupErrorApp(onRetry: main));
+    return;
+  }
   Supabase.instance.client.auth.onAuthStateChange.listen(
     (state) {
       if (state.event == AuthChangeEvent.passwordRecovery) {
@@ -49,7 +58,6 @@ Future<void> main() async {
       }
     },
   );
-  await AccountService().initialize();
   runApp(const UniMateApp());
   final notifications = NotificationService.instance
     ..onOpen = AppRoutes.router.go
@@ -68,4 +76,5 @@ Future<void> main() async {
       );
     };
   unawaited(notifications.start());
+  if (!kIsWeb) unawaited(ResourceService.clearDownloads());
 }

@@ -25,9 +25,8 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _checkLogin() async {
-    if (!widget.authReturn) {
-      await Future<void>.delayed(const Duration(milliseconds: 900));
-    } else if (_authController.currentUser == null &&
+    if (widget.authReturn &&
+        _authController.currentUser == null &&
         !Uri.base.queryParameters.containsKey('error')) {
       try {
         await _authController.authenticationChanges
@@ -38,11 +37,15 @@ class _SplashScreenState extends State<SplashScreen> {
       }
     }
     if (!mounted) return;
-    final user = await _authController.getInitialUser();
+    final signedIn = _authController.currentUser != null;
+    // The profile loads while the logo is on screen.
+    await Future.wait([
+      if (signedIn) _authController.loadCurrentStudentProfile(),
+      if (!widget.authReturn)
+        Future<void>.delayed(const Duration(milliseconds: 900)),
+    ]);
     if (!mounted) return;
-    if (user != null) {
-      await _authController.loadCurrentStudentProfile();
-      if (!mounted) return;
+    if (signedIn) {
       context.go(
         _authController.isProfileCompleted
             ? AppRoutes.dashboard
@@ -84,8 +87,7 @@ class _SplashScreenState extends State<SplashScreen> {
                         fit: BoxFit.contain,
                         filterQuality: FilterQuality.high,
                       ),
-                      const SizedBox(height: 6),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 12),
                       Text(
                         tr('Your Smart University Companion'),
                         style: TextStyle(color: Colors.white, fontSize: 15),

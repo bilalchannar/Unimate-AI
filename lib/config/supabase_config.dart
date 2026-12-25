@@ -15,6 +15,19 @@ abstract final class SupabaseConfig {
     defaultValue: 'sb_publishable__xj_Nii9sm9DLW68a7RgCg_Adapa6Oi',
   );
 
-  static Future<void> initialize() =>
-      Supabase.initialize(url: url, publishableKey: publishableKey);
+  /// How long to wait for an answer before the student is told to try again.
+  static const wait = Duration(seconds: 20);
+  static const fileWait = Duration(minutes: 2);
+
+  /// Reading is tried twice. Saving is never repeated on its own.
+  static const records = PostgrestClientOptions(
+    requestTimeout: Duration(seconds: 12),
+    retryCount: 1,
+  );
+
+  static Future<void> initialize() => Supabase.initialize(
+    url: url,
+    publishableKey: publishableKey,
+    postgrestOptions: records,
+  );
 }

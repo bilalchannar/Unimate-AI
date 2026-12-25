@@ -22,19 +22,25 @@ class AccountService {
 
   Stream<User?> get authenticationChanges =>
       _auth.onAuthStateChange.map((event) => event.session?.user);
-  Future<User?> getInitialUser() async => currentUser;
-  Future<void> initialize() async {
-    if (!kIsWeb) {
-      await GoogleSignIn.instance.initialize(
-        serverClientId: SupabaseConfig.googleWebClientId,
-      );
-    }
+
+  static bool _googleReady = false;
+
+  /// Google sign-in is set up when it is first needed, not at every start.
+  Future<void> _prepareGoogle() async {
+    if (_googleReady) return;
+    await GoogleSignIn.instance.initialize(
+      serverClientId: SupabaseConfig.googleWebClientId,
+    );
+    _googleReady = true;
   }
 
   static bool interactiveLogin = false;
 
   /// True after a reset link was opened, until the new password is set.
   static bool passwordRecovery = false;
+
+  /// The last signed photo link. A new link would download the photo again.
+  static ({String path, String url, DateTime until})? _photo;
 
   /// Google-only students have no password to confirm.
   bool get needsCurrentPassword {
@@ -46,24 +52,24 @@ class AccountService {
   /// Throws an [AuthException] when [current] is not the present password.
   Future<void> changePassword(String password, {String? current}) async {
     if (current != null) {
-      await _auth.signInWithPassword(
-        email: currentUser?.email,
-        password: current,
-      );
+      await _auth
+          .signInWithPassword(email: currentUser?.email, password: current)
+          .timeout(SupabaseConfig.wait);
     }
-    await _auth.updateUser(
-      UserAttributes(password: password, currentPassword: current),
-    );
+    await _auth
+        .updateUser(
+          UserAttributes(password: password, currentPassword: current),
+        )
+        .timeout(SupabaseConfig.wait);
     passwordRecovery = false;
   }
 
   Future<AuthResponse> signIn(String email, String password) async {
     interactiveLogin = true;
     try {
-      return await _auth.signInWithPassword(
-        email: email.trim(),
-        password: password,
-      );
+      return await _auth
+          .signInWithPassword(email: email.trim(), password: password)
+          .timeout(SupabaseConfig.wait);
     } finally {
       interactiveLogin = false;
     }
@@ -74,12 +80,14 @@ class AccountService {
     String password,
     Map<String, dynamic> data,
   ) {
-    return _auth.signUp(
-      email: email.trim(),
-      password: password,
-      data: data,
-      emailRedirectTo: _redirect,
-    );
+    return _auth
+        .signUp(
+          email: email.trim(),
+          password: password,
+          data: data,
+          emailRedirectTo: _redirect,
+        )
+        .timeout(SupabaseConfig.wait);
   }
 
   Future<AuthResponse?> signInWithGoogle() async {
@@ -93,15 +101,15 @@ class AccountService {
         );
         return null;
       }
+      await _prepareGoogle();
       final account = await GoogleSignIn.instance.authenticate();
       final token = account.authentication.idToken;
       if (token == null) {
         throw const AuthException('Google did not return a token.');
       }
-      final result = await _auth.signInWithIdToken(
-        provider: OAuthProvider.google,
-        idToken: token,
-      );
+      final result = await _auth
+          .signInWithIdToken(provider: OAuthProvider.google, idToken: token)
+          .timeout(SupabaseConfig.wait);
 
       if (result.user != null) {
         final user = result.user!;
@@ -132,19 +140,43 @@ class AccountService {
     }
   }
 
-  Future<StudentModel?> getStudentProfile(String uid) async {
+  /// The link to the photo costs a request of its own, so only the screen that
+  /// shows the photo asks for it.
+  Future<StudentModel?> getStudentProfile(
+    String uid, {
+    bool withPhoto = false,
+  }) async {
     final document = await _database.collection('students').doc(uid).get();
     if (!document.exists || document.data() == null) return null;
     final data = document.data()!;
     final path = data['photoPath'];
-    if (path is String && path.startsWith('$uid/profile/')) {
+    data['profilePhotoUrl'] = '';
+    if (withPhoto && path is String && path.startsWith('$uid/profile/')) {
       try {
-        data['profilePhotoUrl'] = await _bucket.createSignedUrl(path, 3600);
-      } on StorageException {
-        data['profilePhotoUrl'] = '';
+        data['profilePhotoUrl'] = await _photoUrl(path);
+      } catch (_) {
+        // The profile is still useful without its photo.
       }
     }
     return StudentModel.fromMap(data);
+  }
+
+  Future<String> _photoUrl(String path) async {
+    final known = _photo;
+    if (known != null &&
+        known.path == path &&
+        known.until.isAfter(DateTime.now())) {
+      return known.url;
+    }
+    final url = await _bucket
+        .createSignedUrl(path, 3600)
+        .timeout(SupabaseConfig.wait);
+    _photo = (
+      path: path,
+      url: url,
+      until: DateTime.now().add(const Duration(minutes: 50)),
+    );
+    return url;
   }
 
   Future<void> saveAcademicProfile(StudentModel student) async {
@@ -194,35 +226,49 @@ class AccountService {
     final contentType = png ? 'image/png' : 'image/jpeg';
     final uid = user.id;
     final key = '$uid/profile/avatar.$extension';
-    await _bucket.uploadBinary(
-      key,
-      bytes,
-      fileOptions: FileOptions(upsert: true, contentType: contentType),
-    );
+    await _bucket
+        .uploadBinary(
+          key,
+          bytes,
+          fileOptions: FileOptions(upsert: true, contentType: contentType),
+        )
+        .timeout(SupabaseConfig.fileWait);
+    _photo = null;
     await _database.collection('students').doc(uid).set({
       'photoPath': key,
     }, merge: true);
-    return _bucket.createSignedUrl(key, 3600);
+    return _photoUrl(key);
   }
 
   Future<void> sendPasswordReset(String email) {
-    return _auth.resetPasswordForEmail(email.trim(), redirectTo: _redirect);
+    return _auth
+        .resetPasswordForEmail(email.trim(), redirectTo: _redirect)
+        .timeout(SupabaseConfig.wait);
   }
 
-  Future<void> resendConfirmation(String email) => _auth.resend(
-    type: OtpType.signup,
-    email: email.trim(),
-    emailRedirectTo: _redirect,
-  );
+  Future<void> resendConfirmation(String email) => _auth
+      .resend(
+        type: OtpType.signup,
+        email: email.trim(),
+        emailRedirectTo: _redirect,
+      )
+      .timeout(SupabaseConfig.wait);
 
   Future<void> signOut() async {
     final uid = _auth.currentUser?.id;
-    await _auth.signOut();
+    try {
+      await _auth.signOut().timeout(SupabaseConfig.wait);
+    } catch (_) {
+      // Without a connection the session still leaves this device.
+      if (_auth.currentUser != null) rethrow;
+    }
+    _photo = null;
     if (uid != null) await StudyChatController.instance.forget(uid);
     if (!kIsWeb) {
       try {
+        await _prepareGoogle();
         await GoogleSignIn.instance.signOut();
-      } on GoogleSignInException {
+      } catch (_) {
         // Supabase already ended the session.
       }
     }

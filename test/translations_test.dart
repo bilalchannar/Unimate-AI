@@ -43,6 +43,14 @@ Map<String, String> _textsInCode() {
     ),
   ];
   final sentence = RegExp("(?<=[\\s(])$_literal");
+  // The AI server answers in English, and the app shows it translated.
+  final server = File('backend/main.py').readAsStringSync();
+  final answers = RegExp(
+    "(?:fail\\(\\d+, |HTTPException\\(\\d+, |return )'([A-Z][^']* [^']*\\.)'",
+  );
+  for (final match in answers.allMatches(server)) {
+    found[match[1]!] = 'backend/main.py';
+  }
   for (final file in Directory('lib').listSync(recursive: true)) {
     if (file is! File || !file.path.endsWith('.dart')) continue;
     final path = file.path.replaceAll(r'\', '/');
@@ -95,7 +103,7 @@ void main() {
   });
 
   test('no translation is left over from a text that is gone', () {
-    final code = StringBuffer();
+    final code = StringBuffer(File('backend/main.py').readAsStringSync());
     for (final file in Directory('lib').listSync(recursive: true)) {
       if (file is File && !file.path.contains('l10n')) {
         code.write(file.readAsStringSync());

@@ -127,9 +127,12 @@ const urdu = <String, String>{
   'Choose a PDF smaller than 10 MB.': '10 MB سے چھوٹی PDF چنیں۔',
   'Select a PDF file.': 'ایک PDF فائل چنیں۔',
   'This file is not a readable PDF.': 'یہ فائل پڑھنے کے قابل PDF نہیں۔',
-  'Configure the secure AI server URL.': 'AI سرور کا محفوظ URL سیٹ کریں۔',
   'Sign in again.': 'دوبارہ سائن اِن کریں۔',
   'Empty AI response.': 'AI کا جواب خالی آیا۔',
+  'AI features are not set up in this version of the app.':
+      'ایپ کے اس ورژن میں AI کی سہولتیں موجود نہیں ہیں۔',
+  'UniMate could not start. Please try again.':
+      'UniMate شروع نہیں ہو سکی۔ دوبارہ کوشش کریں۔',
   'Request timed out. Try again.': 'وقت ختم ہو گیا۔ دوبارہ کوشش کریں۔',
   'Cannot reach the AI server. Check your connection.':
       'AI سرور سے رابطہ نہیں ہو سکا۔ انٹرنیٹ چیک کریں۔',
@@ -885,4 +888,48 @@ const urdu = <String, String>{
       'یہ لنک غلط ہے، یا صفحہ کہیں اور چلا گیا ہے۔',
   'Return home': 'ہوم پر واپس جائیں',
   '{n} hour': '{n} گھنٹہ',
+
+  // Messages from backend/main.py.
+  'Send a bounded request. PDF limit is 10 MB.':
+      'درخواست بہت بڑی ہے۔ PDF کی حد 10 MB ہے۔',
+  'Server busy. Retry shortly.': 'سرور مصروف ہے۔ تھوڑی دیر بعد کوشش کریں۔',
+  'Invalid or expired sign-in.':
+      'آپ کا سائن اِن ختم ہو چکا ہے۔ دوبارہ سائن اِن کریں۔',
+  'Account verification temporarily unavailable.':
+      'اکاؤنٹ کی تصدیق ابھی ممکن نہیں۔ تھوڑی دیر بعد کوشش کریں۔',
+  'Wait for your other AI request to finish.':
+      'پہلے اپنی دوسری AI درخواست مکمل ہونے دیں۔',
+  'Request limit reached. Retry in one minute.':
+      'درخواستوں کی حد پوری ہو گئی۔ ایک منٹ بعد کوشش کریں۔',
+  'Daily AI limit reached. Try again tomorrow.':
+      'آج کی AI کی حد پوری ہو گئی۔ کل دوبارہ کوشش کریں۔',
+  'The request took too long. Try again.':
+      'درخواست میں بہت زیادہ وقت لگا۔ دوبارہ کوشش کریں۔',
+  'Could not process request.': 'درخواست مکمل نہیں ہو سکی۔',
+  'Invalid or missing request fields.':
+      'درخواست کی کچھ معلومات غلط ہیں یا موجود نہیں۔',
+  'Gemini is not configured on the server.': 'سرور پر Gemini ابھی سیٹ نہیں ہے۔',
+  'Gemini timed out. Try a shorter request.':
+      'Gemini نے جواب میں بہت دیر لگائی۔ مختصر درخواست بھیجیں۔',
+  'Gemini quota reached. Retry later.':
+      'Gemini کی حد پوری ہو گئی۔ بعد میں کوشش کریں۔',
+  'Gemini is busy right now. Try again in a minute.':
+      'Gemini ابھی مصروف ہے۔ ایک منٹ بعد کوشش کریں۔',
+  'Gemini could not return a valid answer. Retry or check server configuration.':
+      'Gemini درست جواب نہیں دے سکا۔ دوبارہ کوشش کریں۔',
+  'Plan did not match your available hours or courses.':
+      'پلان آپ کے دستیاب گھنٹوں یا کورسز کے مطابق نہیں تھا۔',
+  'PDF parsing timed out. Split the document.':
+      'PDF پڑھنے میں بہت دیر لگی۔ اسے چھوٹے حصوں میں بانٹیں۔',
+  'No readable text on one or more pages. Run OCR first.':
+      'ایک یا زیادہ صفحوں پر پڑھنے کے قابل متن نہیں ہے۔ پہلے OCR کریں۔',
+  'Use an unlocked, valid PDF up to 100 pages and 120,000 characters.':
+      'بغیر پاس ورڈ کی درست PDF چنیں، 100 صفحات اور 120,000 حروف تک۔',
+  'Invalid course, mode, language, difficulty or question count.':
+      'کورس، زبان، مشکل یا سوالوں کی تعداد درست نہیں ہے۔',
+  'Choose one PDF file.': 'ایک PDF فائل چنیں۔',
+  'Choose a nonempty PDF up to 10 MB.': '10 MB تک کی PDF چنیں جو خالی نہ ہو۔',
+  'Select a PDF or enter a study topic.': 'PDF چنیں یا پڑھائی کا موضوع لکھیں۔',
+  'Question count mismatch. Try fewer questions.':
+      'سوالوں کی تعداد پوری نہیں ہوئی۔ کم سوال منتخب کریں۔',
 };

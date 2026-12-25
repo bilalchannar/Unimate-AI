@@ -60,7 +60,8 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
   List<QuizModel> _quizzes = [];
   List<int?> _answers = [];
   int _index = 0;
-  int _secondsRemaining = 0;
+  // Only the clock is drawn again every second, not the whole quiz.
+  final _secondsRemaining = ValueNotifier<int>(0);
   int _durationAtStart = 0;
   DateTime? _startedAt;
   Timer? _timer;
@@ -89,8 +90,8 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
       if (!mounted) return;
       if (_quiz != null && _quiz!.questions.isNotEmpty) {
         _answers = List<int?>.filled(_quiz!.questions.length, null);
-        _secondsRemaining = _quiz!.durationMinutes * 60;
-        _durationAtStart = _secondsRemaining;
+        _durationAtStart = _quiz!.durationMinutes * 60;
+        _secondsRemaining.value = _durationAtStart;
         _startedAt = DateTime.now();
         _startTimer();
       }
@@ -114,12 +115,10 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
         _startedAt!,
         DateTime.now(),
       );
+      _secondsRemaining.value = left;
       if (left == 0) {
-        setState(() => _secondsRemaining = 0);
         timer.cancel();
         _submit(auto: true);
-      } else {
-        setState(() => _secondsRemaining = left);
       }
     });
   }
@@ -135,7 +134,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
         _startedAt!,
         DateTime.now(),
       );
-      setState(() => _secondsRemaining = remaining);
+      _secondsRemaining.value = remaining;
       if (remaining == 0) _submit(auto: true);
     }
   }
@@ -143,6 +142,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     _timer?.cancel();
+    _secondsRemaining.dispose();
     if (_answers.isNotEmpty) QuizScreen._hasUnsavedAnswers = false;
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -271,11 +271,14 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                           color: _colors.pick(0xFFEA580C, 0xFFFB923C),
                         ),
                         const SizedBox(width: 5),
-                        Text(
-                          _formatDuration(_secondsRemaining),
-                          style: TextStyle(
-                            color: _colors.pick(0xFFEA580C, 0xFFFB923C),
-                            fontWeight: FontWeight.w700,
+                        ValueListenableBuilder(
+                          valueListenable: _secondsRemaining,
+                          builder: (context, seconds, _) => Text(
+                            _formatDuration(seconds),
+                            style: TextStyle(
+                              color: _colors.pick(0xFFEA580C, 0xFFFB923C),
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -482,7 +485,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
     padding: const EdgeInsets.only(top: 8),
     child: InkWell(
       onTap: () {
-        if (!_submitting && _secondsRemaining > 0) {
+        if (!_submitting && _secondsRemaining.value > 0) {
           setState(() => _answers[_index] = index);
           QuizScreen._hasUnsavedAnswers = true;
         }
@@ -552,7 +555,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
 
   Future<void> _submit({bool auto = false}) async {
     if (_submitting || _quiz == null) return;
-    _submitting = true;
+    setState(() => _submitting = true);
     _timer?.cancel();
     final attempt = QuizAttemptModel.fromAnswers(
       quizId: _quiz!.quizId,
@@ -567,8 +570,8 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
     final id = await _controller.submit(attempt);
     if (!mounted) return;
     if (id == null) {
-      _submitting = false;
-      if (_secondsRemaining > 0) _startTimer();
+      setState(() => _submitting = false);
+      if (_secondsRemaining.value > 0) _startTimer();
       showNotice(
         context,
         auto

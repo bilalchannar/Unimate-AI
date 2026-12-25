@@ -7,10 +7,12 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import '../utils/app_constants.dart';
 import '../utils/helpers.dart';
 
 class ApiService {
-  final Dio _dio = Dio(
+  // One client for the whole app, so that connections are used again.
+  static final Dio _dio = Dio(
     BaseOptions(
       baseUrl: getApiBaseUrl(),
       connectTimeout: const Duration(seconds: 15),
@@ -20,10 +22,6 @@ class ApiService {
       headers: const {'Accept': 'application/json'},
     ),
   );
-
-  Future<Response<dynamic>> get(String path) async {
-    return _dio.get(path);
-  }
 
   Future<Map<String, dynamic>> sendStudyQuestion({
     required String message,
@@ -118,17 +116,13 @@ class ApiService {
     String path, {
     required Object data,
   }) async {
-    final endpoint = Uri.tryParse(_dio.options.baseUrl);
-    if (endpoint == null ||
-        endpoint.host.isEmpty ||
-        !(endpoint.scheme == 'https' ||
-            (endpoint.scheme == 'http' &&
-                [
-                  'localhost',
-                  '127.0.0.1',
-                  '10.0.2.2',
-                ].contains(endpoint.host)))) {
-      throw StateError('Configure the secure AI server URL.');
+    if (!isSafeApiUrl(
+      _dio.options.baseUrl,
+      isProduction: AppConstants.isProduction,
+    )) {
+      throw StateError(
+        'AI features are not set up in this version of the app.',
+      );
     }
     final token = Supabase.instance.client.auth.currentSession?.accessToken;
     if (token == null || token.isEmpty) throw StateError('Sign in again.');

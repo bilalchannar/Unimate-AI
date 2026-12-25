@@ -19,8 +19,10 @@ class StudyAssistantController {
     required String language,
     required List<Map<String, String>> history,
   }) async {
-    final courses = await _courses.getCourses();
-    final attempts = await _quizzes.getAttempts();
+    final (courses, attempts) = await (
+      _courses.getCourses(),
+      _quizzes.getAttempts(),
+    ).wait;
     final topics = <String, List<int>>{};
     for (final attempt in attempts) {
       for (var index = 0; index < attempt.questions.length; index++) {

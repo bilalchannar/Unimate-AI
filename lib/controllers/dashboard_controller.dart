@@ -59,23 +59,35 @@ class DashboardController {
       return;
     }
 
-    try {
-      studentProfile = await _accountService.getStudentProfile(user.id);
-      if (studentProfile?.profileCompleted != true) return;
-      warning = null;
-      final planner = PlannerService();
+    warning = null;
+    // Everything is asked for at once. A part that fails leaves a warning and
+    // does not hide the others.
+    Future<T?> part<T>(Future<T> loading, String failure) async {
       try {
-        final tasks = await planner.getTasks();
-        final now = DateTime.now();
-        classes = PlannerTaskModel.classesOn(now, tasks);
+        return await loading;
+      } catch (_) {
+        warning = failure;
+        return null;
+      }
+    }
+
+    final planner = PlannerService();
+    try {
+      final (profile, tasks, records, grades) = await (
+        _accountService.getStudentProfile(user.id),
+        part(planner.getTasks(), 'Planner unavailable'),
+        part(planner.getAttendanceRecords(), 'Attendance unavailable'),
+        part(AcademicRecordService().load(), 'Academic record unavailable'),
+      ).wait;
+      studentProfile = profile;
+      if (profile?.profileCompleted != true) return;
+      if (tasks != null) {
+        classes = PlannerTaskModel.classesOn(DateTime.now(), tasks);
         deadlines = tasks
             .where((t) => t.taskType != 'Class' && !t.isCompleted)
             .toList();
-      } catch (_) {
-        warning = 'Planner unavailable';
       }
-      try {
-        final records = await planner.getAttendanceRecords();
+      if (records != null) {
         studentProfile = studentProfile!.copyWith(
           totalClasses: records.fold<int>(0, (n, t) => n + t.classesHeld),
           attendedClasses: records.fold<int>(
@@ -83,18 +95,13 @@ class DashboardController {
             (n, t) => n + t.classesAttended,
           ),
         );
-      } catch (_) {
-        warning = 'Attendance unavailable';
       }
-      try {
-        final data = await AcademicRecordService().load();
+      if (grades != null) {
         studentProfile = studentProfile!.copyWith(
           replaceGrades: true,
-          gpa: (data['semesterGpa'] as num?)?.toDouble(),
-          cgpa: (data['estimatedCgpa'] as num?)?.toDouble(),
+          gpa: (grades['semesterGpa'] as num?)?.toDouble(),
+          cgpa: (grades['estimatedCgpa'] as num?)?.toDouble(),
         );
-      } catch (_) {
-        warning = 'Academic record unavailable';
       }
     } catch (_) {
       errorMessage = 'Your dashboard data could not be loaded.';

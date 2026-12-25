@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'l10n/tr.dart';
 import 'l10n/urdu_calendar.dart';
 import 'routes/app_routes.dart';
 import 'theme/app_theme.dart';
 import 'services/app_preferences.dart';
+import 'widgets/empty_state_widget.dart';
 
 class UniMateApp extends StatefulWidget {
   const UniMateApp({super.key});
@@ -58,5 +60,26 @@ class _UniMateAppState extends State<UniMateApp> {
       ...GlobalMaterialLocalizations.delegates,
     ],
     routerConfig: AppRoutes.router,
+  );
+}
+
+/// Shown when the app cannot start, instead of a screen that stays empty.
+class StartupErrorApp extends StatelessWidget {
+  const StartupErrorApp({required this.onRetry, super.key});
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: AppTheme.light,
+    darkTheme: AppTheme.dark,
+    home: Scaffold(
+      body: Center(
+        child: EmptyStateWidget.failed(
+          message: tr('UniMate could not start. Please try again.'),
+          onRetry: onRetry,
+        ),
+      ),
+    ),
   );
 }

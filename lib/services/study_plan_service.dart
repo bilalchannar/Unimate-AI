@@ -26,17 +26,8 @@ class StudyPlanService {
   StudentCollection get _plans => _store.scope(_uid).collection('study_plans');
 
   Future<StudyPlanModel?> getLatestPlan() async {
-    final snapshot = await _plans.get();
-    if (snapshot.docs.isEmpty) return null;
-    final docs = snapshot.docs.toList()
-      ..sort((a, b) {
-        final aDate = a.data()['generatedAt'];
-        final bDate = b.data()['generatedAt'];
-        final aTime = aDate is DateTime ? aDate.millisecondsSinceEpoch : 0;
-        final bTime = bDate is DateTime ? bDate.millisecondsSinceEpoch : 0;
-        return bTime.compareTo(aTime);
-      });
-    return StudyPlanModel.fromMap(docs.first.id, docs.first.data());
+    final row = await _plans.newest('generatedAt');
+    return row == null ? null : StudyPlanModel.fromMap(row.id, row.data());
   }
 
   Future<StudyPlanModel> generate(int hours) async {
@@ -44,15 +35,18 @@ class StudyPlanService {
       throw ArgumentError('Choose between 1 and 40 hours per week.');
     }
     final owner = _uid;
-    final coursesSnapshot = await _student.get();
+    final root = _store.scope(owner);
+    final (coursesSnapshot, taskSnapshot, attemptSnapshot) = await (
+      _student.get(),
+      root.collection('planner_tasks').get(),
+      root.collection('quiz_attempts').get(),
+    ).wait;
     if (coursesSnapshot.docs.isEmpty) {
       throw StateError('Add a course before generating a study plan.');
     }
     final courses = coursesSnapshot.docs
         .map((doc) => CourseModel.fromMap(doc.id, doc.data()))
         .toList();
-    final root = _store.scope(_uid);
-    final taskSnapshot = await root.collection('planner_tasks').get();
     final now = DateTime.now();
     final planned = [
       for (final doc in taskSnapshot.docs)
@@ -80,7 +74,6 @@ class StudyPlanService {
             )
             .toList()
           ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
-    final attemptSnapshot = await root.collection('quiz_attempts').get();
     final attempts = attemptSnapshot.docs
         .map((doc) => QuizAttemptModel.fromMap(doc.id, doc.data()))
         .toList();

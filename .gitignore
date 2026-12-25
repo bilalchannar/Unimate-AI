@@ -30,3 +30,6 @@ __pycache__/
 backend/*.json
 *.pyc
 *.pem
+android/.kotlin/
+.claude/
+node_modules/

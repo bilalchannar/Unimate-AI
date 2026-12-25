@@ -21,12 +21,12 @@ class AuthController {
   Stream<User?> get authenticationChanges =>
       _accountService.authenticationChanges;
 
-  Future<User?> getInitialUser() => _accountService.getInitialUser();
-
-  Future<StudentModel?> loadCurrentStudentProfile() async {
+  Future<StudentModel?> loadCurrentStudentProfile({
+    bool withPhoto = false,
+  }) async {
     final user = currentUser;
     if (user == null) return null;
-    await _loadStudentProfile(user.id);
+    await _loadStudentProfile(user.id, withPhoto: withPhoto);
     return _studentProfile;
   }
 
@@ -246,10 +246,13 @@ class AuthController {
     }
   }
 
-  Future<void> _loadStudentProfile(String uid) async {
+  Future<void> _loadStudentProfile(String uid, {bool withPhoto = false}) async {
     _profileError = null;
     try {
-      _studentProfile = await _accountService.getStudentProfile(uid);
+      _studentProfile = await _accountService.getStudentProfile(
+        uid,
+        withPhoto: withPhoto,
+      );
     } catch (_) {
       _studentProfile = null;
       _profileError = 'Your account is signed in, but the student profile could not be loaded.';

@@ -19,13 +19,16 @@ class AcademicRecordService {
   }
 
   Future<Map<String, dynamic>> load() async {
-    final snapshot = await _record.get();
+    final (snapshot, courses) = await (
+      _record.get(),
+      CourseService().getCourses(),
+    ).wait;
     final record = snapshot.data() ?? <String, dynamic>{};
     final grades = record['grades'] as Map? ?? {};
     final credits = record['creditHours'] as Map? ?? {};
     final excluded = record['excludedCourseIds'] as List? ?? [];
     final entries = [
-      for (final c in await CourseService().getCourses())
+      for (final c in courses)
         if (!excluded.contains(c.courseId) && grades[c.courseId] != null)
           GpaCourseModel(
             course: c,

@@ -13,18 +13,21 @@ py -3.13 -m venv .venv
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Get a key from [Google AI Studio](https://aistudio.google.com/apikey). Open D:\Downloads\unimate_ai\backend\.env and paste it on line 1 after GEMINI_API_KEY=. Keep GEMINI_MODEL=gemini-3.5-flash-lite. Keep CORS_ORIGINS empty for native Android. Browser clients require explicit comma-separated origins, see Run in Chrome below. REQUESTS_PER_MINUTE defaults to 10 per authenticated user per process and GEMINI_TIMEOUT_SECONDS to 75. System environment values take precedence. Keep secrets out of Flutter and Git.
+Get a key from [Google AI Studio](https://aistudio.google.com/apikey). Open D:\Downloads\unimate_ai\backend\.env and paste it on line 1 after GEMINI_API_KEY=. Keep GEMINI_MODEL=gemini-3.5-flash-lite. Keep CORS_ORIGINS empty for native Android. Browser clients require explicit comma-separated origins, see Run in Chrome below. Each student may send REQUESTS_PER_MINUTE (10) and REQUESTS_PER_DAY (200) AI requests, two at the same time. GEMINI_TIMEOUT_SECONDS is 75. A wrong value stops the server at the start with a clear message. System environment values take precedence. Keep secrets out of Flutter and Git.
 
 ```powershell
 Set-Location D:\Downloads\unimate_ai\backend
 .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Restart after edits with Ctrl+C and the same command. Visit http://127.0.0.1:8000/health and check keyConfigured. This checks presence only. Leave this terminal running.
+Restart after edits with Ctrl+C and the same command. Leave this terminal running.
+
+- http://127.0.0.1:8000/health says that the server is running.
+- http://127.0.0.1:8000/ready says whether it can answer students: a Gemini key is set and Supabase can be reached. It does not test the key, because that would use up quota.
 
 ## Supabase and Android
 
-Flutter sends its current Supabase access token. FastAPI verifies it with the configured project's Auth user endpoint and uses the returned user ID for rate limiting. SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY default to the development project. Keep them aligned with Flutter. The backend needs no service role key.
+Flutter sends its current Supabase access token. FastAPI checks the issuer, audience and expiry of the token, then has Supabase confirm the signature and that the student has not signed out. Only the user ID that comes out of this is used, never one from the request. SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY default to the development project. Keep them aligned with Flutter. The backend needs no service role key.
 
 In a second PowerShell window start one Android emulator or attach a USB debugging phone and authorize the computer.
 
@@ -47,7 +50,7 @@ adb reverse tcp:8000 tcp:8000
 flutter run --dart-define=DEV_API_BASE_URL=http://127.0.0.1:8000/api/v1 --dart-define=GOOGLE_SERVER_CLIENT_ID=561376071543-7i0f82u8lsghc1u4l1dfeplee5b9s5o4.apps.googleusercontent.com
 ```
 
-Repeat adb reverse after reconnecting. For deployment use HTTPS, set APP_ENV=production and PROD_API_BASE_URL=https://your-host/api/v1 with --dart-define at build time. Configure ingress size and timeout limits, shared rate limiting across workers and memory limits for PDF processing. Avoid logging tokens or request bodies. Requests send selected messages, academic context or extracted text to Google. The backend keeps no permanent PDF copy. Use only material you have permission to share.
+Repeat adb reverse after reconnecting. Requests send selected messages, academic context or extracted text to Google. The backend keeps no permanent PDF copy. Use only material you have permission to share.
 
 ## Run in Chrome
 
@@ -68,9 +71,39 @@ flutter run -d chrome --web-hostname localhost --web-port 7357
 
 Add http://localhost:7357 to the redirect URLs in Supabase Auth URL Configuration for Google sign-in and email links.
 
+## Put it on a server
+
+Nothing is deployed yet. The host has to run Python 3.13 and give the server an https address.
+
+1. Install only requirements.txt. requirements-dev.txt adds the test tools.
+2. Set the variables below in the host's own settings, not in a file that is copied along.
+3. Start one worker, without --reload:
+
+```powershell
+python -m uvicorn main:app --host 0.0.0.0 --port 8000 --no-access-log --no-server-header --timeout-graceful-shutdown 30
+```
+
+4. Put it behind a proxy or load balancer that ends https, refuses bodies over 11 MB, limits requests per address and waits at least 150 seconds for an answer.
+5. Point the liveness check at /health and the readiness check at /ready. Do not use /ready for restarts: it also turns red when Supabase is down.
+6. Give it at least 2 GB of memory. Two PDFs are read at the same time, and on Linux each reader is stopped at 1 GB.
+7. Build the app with PROD_API_BASE_URL=https://your-host/api/v1.
+
+| Variable | Needed | Meaning |
+| --- | --- | --- |
+| GEMINI_API_KEY | yes | Secret. Restrict it to the Gemini API and set a budget in Google Cloud. |
+| GEMINI_MODEL | yes | For example gemini-3.5-flash-lite |
+| APP_ENV | yes | production |
+| CORS_ORIGINS | for the web app | Full https addresses, separated by commas |
+| SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY | for another project | Must be the same as in the app |
+| REQUESTS_PER_MINUTE, REQUESTS_PER_DAY, GEMINI_TIMEOUT_SECONDS | no | Limits, see above |
+
+The limits are counted inside the process. A restart sets them to zero, and a second worker or server counts for itself. Move them to a shared store such as Redis before using more than one.
+
+The log has one line of JSON for each request: time, path, status, duration and an ID that the answer also carries as X-Request-ID. It never has a token, a student's ID or anything a student wrote.
+
 ## Verify
 
-Run .\.venv\Scripts\python.exe -m pytest -q from backend for offline tests. Live tests require a working key and Supabase session. Sign in, add a course and deadline, and use a small text PDF. All POSTs below use /api/v1/ai/ and Authorization Bearer with a Supabase access token. Send JSON for chat and study-plan. Use multipart for materials/process with courseId, courseName, resourceName, mode and file or topic.
+Install the test tools with .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt. Run .\.venv\Scripts\python.exe -m pytest -q from backend for offline tests. Live tests require a working key and Supabase session. Sign in, add a course and deadline, and use a small text PDF. All POSTs below use /api/v1/ai/ and Authorization Bearer with a Supabase access token. Send JSON for chat and study-plan. Use multipart for materials/process with courseId, courseName, resourceName, mode and file or topic.
 
 | POST route | Live check |
 | --- | --- |
@@ -80,4 +113,4 @@ Run .\.venv\Scripts\python.exe -m pytest -q from backend for offline tests. Live
 | materials/process with notes | Try a PDF and a typed topic. Save notes and reopen them. |
 | materials/process with mcq | Choose count and difficulty. Check four choices, timer, submission, explanations and scores. |
 
-Use unlocked PDFs up to 10 MiB, 100 pages and 120,000 extracted characters. Run OCR externally for image scans. A 401 means sign in again, 422 indicates invalid input, 429 means retry later, 502 indicates provider or output errors, 503 indicates a busy provider, missing configuration or verification service failure and 504 indicates a generation timeout.
+Use unlocked PDFs up to 10 MiB, 100 pages and 120,000 extracted characters. Run OCR externally for image scans. A 401 means sign in again, 408 that the whole request took too long, 413 that it was too large, 422 indicates invalid input, 429 means retry later, 502 indicates provider or output errors, 503 indicates a busy provider, missing configuration or verification service failure and 504 indicates a generation timeout.

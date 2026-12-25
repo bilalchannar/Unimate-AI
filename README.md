@@ -2,7 +2,7 @@
 
 Your Smart University Companion — an AI-powered academic management and learning application for BS, MS, and PhD students.
 
-This repository is the design-first Flutter foundation. Product screens will be implemented from approved Google Stitch designs as they are supplied.
+The Flutter app talks to Supabase (accounts, records and files) and to a small FastAPI server in `backend/`, which holds the Gemini key. What was checked before a release, and what is still missing, is in [PRODUCTION_READINESS_REPORT.md](PRODUCTION_READINESS_REPORT.md).
 
 ## Requirements
 
@@ -21,16 +21,35 @@ flutter run --dart-define=APP_ENV=development --dart-define=DEV_API_BASE_URL=htt
 
 For Chrome, the AI features need the backend on port 8001 and its CORS_ORIGINS set. Follow "Run in Chrome" in backend/README.md.
 
-For a physical Android device, use the development machine's reachable LAN address instead of `10.0.2.2`.
+For a phone on a USB cable, run `adb reverse tcp:8000 tcp:8000` and use `http://127.0.0.1:8000/api/v1` as DEV_API_BASE_URL. An address in the local network does not work: the app sends the student's sign-in along, so it only accepts https, or http to this computer itself.
 
 ## Build
 
 ```powershell
-flutter build apk --release --dart-define=APP_ENV=production --dart-define=PROD_API_BASE_URL=https://your-api-host/api/v1
-flutter build appbundle --release --dart-define=APP_ENV=production --dart-define=PROD_API_BASE_URL=https://your-api-host/api/v1
+flutter build apk --release --dart-define=PROD_API_BASE_URL=https://your-api-host/api/v1 --dart-define=GOOGLE_SERVER_CLIENT_ID=your-web-client-id
+flutter build appbundle --release --dart-define=PROD_API_BASE_URL=https://your-api-host/api/v1 --dart-define=GOOGLE_SERVER_CLIENT_ID=your-web-client-id
 ```
 
-Production signing credentials should be configured outside source control.
+A release build is a production build, unless APP_ENV says otherwise. Without PROD_API_BASE_URL everything works except the AI features, which then say that they are not set up.
+
+### Sign the release
+
+Create the upload key once and keep it, with its password, outside this project and in a backup. Losing it means the app can no longer be updated under the same key.
+
+```powershell
+keytool -genkey -v -keystore D:\keys\unimate-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+```
+
+Then create `android/key.properties`. Git ignores this file and every keystore.
+
+```properties
+storeFile=D:/keys/unimate-upload.jks
+storePassword=...
+keyAlias=upload
+keyPassword=...
+```
+
+Without this file a release is signed with the debug key. It can be tried on a phone, but must not be given to students. Google sign-in also needs the SHA-1 of the key that signs the app, from `cd android; .\gradlew signingReport`.
 
 ## MVC structure
 
@@ -38,28 +57,37 @@ Production signing credentials should be configured outside source control.
 lib/
   app.dart
   controllers/  auth and screen logic
-  models/       student profile data
+  models/       students, courses, tasks, quizzes and study plans
   routes/       GoRouter configuration
   services/     Supabase, API, notifications, and local preferences
-  theme/        colors, text styles, and light/dark themes
+  theme/        colors and light/dark themes
   utils/        shared app constants and helpers
-  views/        splash, login, signup, and dashboard placeholder
-  widgets/      reusable input, button, and layout widgets
+  l10n/         Urdu and Roman Urdu texts
+  views/        one file for each screen
+  widgets/      buttons, dialogs and other shared parts
 ```
 
 `main.dart` initializes Supabase before opening the app. Views use `AuthController` for authentication actions and `AccountService` for Supabase Auth calls. Routes are centralized in `routes/app_routes.dart`.
 
 ## Dependencies
 
-GoRouter, Dio, SharedPreferences, Flutter Secure Storage, Flutter SVG, Intl, Supabase Flutter, Google Sign-In, Flutter Local Notifications, Connectivity Plus, Image Picker, File Picker, Flutter Math Fork, and Path Provider. Versions are resolved in `pubspec.lock` for the installed Flutter/Dart SDK.
+GoRouter, Dio, SharedPreferences, Flutter SVG, Intl, Supabase Flutter, Google Sign-In, Flutter Local Notifications, Image Picker, File Picker, Flutter PDFView and Flutter Math Fork. Versions are resolved in `pubspec.lock` for the installed Flutter/Dart SDK.
 
 ## Supabase setup
 
-The Android target is com.unimateai.app. The development project already has the schema. Apply supabase/records.sql once on a new project. Flutter and FastAPI must use the same SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY. Only publishable keys belong in the client.
+The Android target is com.unimateai.app. The development project already has the schema. Apply supabase/records.sql once on a new project, then supabase/hardening.sql. The second file limits the size and type of saved files and records and takes away rights that the app never uses. It changes no saved data and can be run again safely. Flutter and FastAPI must use the same SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY. Only publishable keys belong in the client.
 
 Keep email confirmation enabled. Allow com.unimateai.app://auth-callback in Auth URL Configuration. Open confirmation and password recovery emails on the Android device that requested them. Configure custom SMTP before distributing the app to external students. For native Google sign-in, enable Google in Supabase Auth and register the matching web and Android clients. Keep OAuth secrets in the provider dashboard.
 
-The new_student trigger creates one profile at signup. All academic records use student_records keyed by owner_id, kind and record_id. RLS and the invoker-only merge function scope writes to the signed-in user. Private unimate-files paths start with the user ID. Profile images use signed links and PDFs download through the authenticated client. The old Firebase rules are historical and unused.
+The new_student trigger creates one profile at signup. All academic records use student_records keyed by owner_id, kind and record_id. RLS and the invoker-only merge function scope writes to the signed-in user. Private unimate-files paths start with the user ID. Profile images use signed links and PDFs download through the authenticated client.
+
+The rules are tested in a real PostgreSQL that runs inside Node.js, without an account or a connection to the project:
+
+```powershell
+Set-Location supabase\tests
+npm install
+npm test
+```
 
 The optional live Flutter test expects UNIMATE_QA to point outside Git to a JSON array containing two disposable confirmed accounts with email and password fields. The first must be named UniMate QA. It modifies that profile and its avatar. Never point this test at personal accounts.
 
@@ -87,3 +115,5 @@ dart format .
 flutter analyze
 flutter test
 ```
+
+`flutter test` skips the live test unless UNIMATE_QA is set. `test/loading_test.dart` counts requests and drawn widgets against a small server on this computer, so that a screen that becomes slow again fails the test. For the backend see [backend/README.md](backend/README.md), and for the database rules see Supabase setup.
