@@ -19,3 +19,8 @@ check (octet_length(payload::text) <= 2 * 1024 * 1024 and length(record_id) betw
 -- example, ignores the row rules.
 revoke all on public.student_records from anon, public;
 revoke truncate, references, trigger on public.student_records from authenticated;
+
+-- SQL CHECK accepts UNKNOWN. Require a real UID even when the JSON key is absent.
+alter table public.student_records drop constraint if exists student_profile_uid;
+alter table public.student_records add constraint student_profile_uid
+check (kind <> 'students' or (payload->>'uid') is not distinct from owner_id::text) not valid;

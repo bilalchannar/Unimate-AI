@@ -14,6 +14,7 @@ class FakeSupabase {
 
   /// Every request so far, such as "GET courses" or "POST sign".
   final requests = <String>[];
+  Map<String, String> lastQuery = {};
   Duration delay = Duration.zero;
 
   /// Never answers, like a connection that hangs.
@@ -83,6 +84,7 @@ class FakeSupabase {
     } else if (path.first == 'storage') {
       result = {'signedURL': '/object/sign/photo?token=${requests.length}'};
     } else if (request.method == 'GET') {
+      lastQuery = filters;
       result = _find(kind!, filters);
     } else {
       final change = jsonDecode(body) as Map<String, dynamic>;

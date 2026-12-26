@@ -85,6 +85,11 @@ async function main() {
     await denied(as(ali, 'truncate public.student_records'));
     await denied(as(ali, 'select public.new_student()'));
   });
+  await test('profiles cannot lose their UID', async () => {
+    for (const payload of [{}, {uid:null}, {uid:sara}]) {
+      await denied(as(ali, "update public.student_records set payload = $1 where kind = 'students'", [JSON.stringify(payload)]));
+    }
+  });
   await test('wrong records are refused', async () => {
     await denied(as(ali, insert, [ali, 'admins', 'x', '{}']), 'unknown kind');
     await denied(as(ali, insert, [ali, 'courses', 'x', '[]']), 'not an object');

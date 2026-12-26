@@ -903,6 +903,8 @@ const romanUrdu = <String, String>{
   'The request took too long. Try again.':
       'Request mein bohat zyada waqt laga. Dobara koshish karein.',
   'Could not process request.': 'Request mukammal nahi ho saki.',
+  'Unsupported content type.': 'Is qisam ka data qabool nahi hai.',
+  'Duplicate form field.': 'Form mein aik hi khana do baar bheja gaya hai.',
   'Invalid or missing request fields.':
       'Request ki kuch maloomat ghalat hain ya mojood nahi.',
   'Gemini is not configured on the server.':

@@ -254,6 +254,11 @@ class AccountService {
       )
       .timeout(SupabaseConfig.wait);
 
+  static void clearSessionState() {
+    passwordRecovery = false;
+    _photo = null;
+  }
+
   Future<void> signOut() async {
     final uid = _auth.currentUser?.id;
     try {
@@ -262,7 +267,7 @@ class AccountService {
       // Without a connection the session still leaves this device.
       if (_auth.currentUser != null) rethrow;
     }
-    _photo = null;
+    clearSessionState();
     if (uid != null) await StudyChatController.instance.forget(uid);
     if (!kIsWeb) {
       try {

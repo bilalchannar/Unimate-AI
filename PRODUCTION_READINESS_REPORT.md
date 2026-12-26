@@ -1,22 +1,47 @@
-# UniMate AI: production readiness report
+# UniMate production readiness
 
-Checked on 24 December 2026, on top of commit `45b95b8`.
+## 1. Decision on 25 December 2026
 
-## 1. Overall status
+**Hold production distribution.** Base revision `f52e5dd`, local working tree at `D:/Downloads/unimate_ai`. No deployment, live SQL changes, pushes or production signing. The earlier report below is retained for comparison. This section supersedes its build, test and configuration claims.
 
-**The code is ready for a test release. The service is not in production yet.**
+### Scope and changes
 
-There is no host for the backend, no domain or https address, no release signing key, and `supabase/hardening.sql` has not been run on the live project. The app has not been tried on a real phone with these changes. Section 15 has the steps in order.
+Flutter screens use MVC controllers, account and record services, Supabase Auth, PostgREST and private Storage. Gemini requests go through Dio to FastAPI, which verifies the Supabase token with the project and forwards validated material. Firebase Admin, Firestore and Firebase Storage are outside the active stack. Google OAuth still uses Google Cloud. Review references were [OWASP MASVS](https://mas.owasp.org/MASVS/) and [API Security Top 10](https://owasp.org/API-Security/editions/2023/en/0x11-t10/). This is a targeted engineering review, without formal certification.
 
-| Area | State |
+All paths below are relative to the project root.
+
+| Finding | Change |
 | --- | --- |
-| Flutter app | Analyzer clean, all offline tests pass, main flows clicked through in Chrome |
-| Backend | All tests pass, also tried running over HTTP, starts in production mode |
-| Database rules | Pass in a local PostgreSQL. New limits are **only local, not live** |
-| Android | Debug and release APK build. The release is signed with the **debug key** |
-| Deployment | Not started |
+| Missing signing setup silently used a debug key | `android/app/build.gradle.kts` removes the fallback and checks the release task. `android/app/src/release/AndroidManifest.xml` explicitly forbids cleartext. |
+| Release environment override could enable development endpoints | `lib/utils/app_constants.dart` forces production in release. `lib/utils/helpers.dart` checks common loopback and emulator addresses, embedded credentials, queries and fragments. |
+| Expired tokens had a 30-second local grace period. Invalid media could reach body parsing. | `backend/main.py` rejects expired and nonfinite expiry before remote verification, unsupported content types and repeated form fields. Production rejects local origins and invalid environment names stop startup. `backend/test_api.py` covers these cases. |
+| Each request scanned every active user and the current day's history. Simultaneous readiness probes duplicated requests. | `backend/main.py` sweeps idle users once per minute, checks the Nth latest timestamp, shares readiness checks and closes provider connections on exceptional shutdown. Twelve concurrent probes made one lookup in the test. |
+| Course checks retrieved full payloads and file duplicate checks fetched every matching course resource | `lib/services/student_store.dart`, `course_service.dart` and `resource_service.dart` select one ID with server-side filters. Removed the superseded collection limit helper. The database unique index remains the course safeguard. Simultaneous identical uploads can still race. |
+| A missing JSON UID could satisfy a nullable SQL check | `supabase/hardening.sql` requires a matching profile UID on future writes. Existing rows are preserved. `supabase/tests/rules_test.js` tests missing, null and foreign UIDs. This change is local only. |
+| Stale recovery state and protected routes after session loss | `lib/main.dart` refreshes route guards and clears recovery/photo state on sign-out. `lib/services/account_service.dart` also resets state offline. `lib/controllers/study_chat_controller.dart` checks ownership after asynchronous storage access and resets sending state on persistence failure. |
+| New API errors required localization | `lib/l10n/urdu.dart` and `lib/l10n/roman_urdu.dart` include both messages. No screen redesign or runtime dependency change. |
 
-The app uses **Supabase**, not Firebase, for accounts, records and files. Everything the task asked about Firebase was applied to Supabase.
+### Verification this run
+
+- Flutter dependency resolution succeeded. Fourteen packages had newer versions outside constraints. Dart outdated JSON showed no affected current advisory flags. Python pip check passed and pip-audit reported no known issues across 44 installed pins. Local rule-test npm install reported zero vulnerabilities. No Android transitive vulnerability scan was performed.
+- Backend pytest passed 64 tests including all routes, missing and malformed tokens, mocked signed-in responses, quotas, concurrency, invalid inputs, provider failures and PDF limits. Temporary production-mode Uvicorn returned 200 on both health routes and 401 without credentials on all three POSTs. Supabase health was reachable. Readiness checks configuration only for Gemini. The process was shut down.
+- Eleven local PostgreSQL rule checks passed. Storage service behavior is simulated. No live policy inspection or deployment. Git ignored backend/.env, signing files and google-services.json. A scoped signature scan across nine reachable commits identified a historical Firebase client key in lib/config/firebase_config.dart. No private key or OAuth secret matched those patterns. This scan cannot establish absence of every secret.
+- Initial analyzer run flagged two missing braces. Initial Flutter tests failed on missing Urdu and Roman Urdu translations. Both were corrected and rerun. The QA file specified by UNIMATE_QA was unavailable and adb listed no devices.
+- Final flutter analyze passed. Flutter tests passed 72 with one live test skipped. With synthetic 100 ms latency, the dashboard issued five requests concurrently in 204 ms. The list built eight of 1,000 resource cards and search took 335 ms in the widget harness. Three course rebuilds generated zero requests and a timer tick rebuilt two widgets. These timings include concurrent build load and do not establish on-device frame rates.
+- flutter build apk --debug --no-pub succeeded at build/app/outputs/flutter-apk/app-debug.apk (230,220,519 bytes). Scanning decompressed entries found no configured Gemini key and no .env, JKS, keystore, key.properties or google-services.json filenames. Gradle warned about Android SDK XML version skew. Align command-line tools before release.
+- The offline :app:preReleaseBuild task failed as intended with missing android/key.properties. No release build was attempted without signing credentials. The existing app-release.apk is stale and must not be distributed. Release size and signed manifest still require verification.
+
+### Feature coverage and release gates
+
+| Area | Evidence and outstanding verification |
+| --- | --- |
+| Startup, sign-in, signup, recovery, Google, setup, logout | Startup retry, login/signup rendering and offline logout tests. Still need live redirects, account switching, email delivery, recovery links and profile setup. |
+| Dashboard, courses, class timetable, planner, attendance, grades, profile, settings | Local HTTP fixtures, widget and calculation tests cover loading, course tab reuse, weekly classes, reminders, attendance, GPA and photo caching. Verify real saves, edits, empty/error states, dark mode and cross-device sync. |
+| Resources, exams, quiz, tutor and study plan | Automated pagination, lazy rendering, quiz timer/scoring, chat ownership, saved material and scheduling checks. Backend generated answers use fixtures. Verify real uploads, exam navigation, summary, notes, MCQs, tutor and study plan with an authenticated QA account. |
+
+No end-to-end device or browser walkthrough was performed in this run. Do not infer live success from the older walkthrough. Retest session expiry across tabs and release links on Android. Profile startup, frame times, memory, PDF limits on Linux and sustained traffic on target hardware remain unmeasured. A previously issued token can remain usable until expiry. Configure short appropriate session lifetimes. In-process rate limits require one worker plus external proxy limits. Use sections 13 through 16 below for deployment settings and the remaining checklist. Review stored chat, privacy, export, deletion and file cleanup before public use.
+
+## Earlier audit notes from 24 December 2026
 
 ## 2. Original issues
 
@@ -154,7 +179,7 @@ Already fine, left as it was: lists load in pages of 200, controllers and timers
 | Release signing | `android/app/build.gradle.kts` reads `android/key.properties` if it exists. Git ignores this file and every keystore. **No key was created** |
 | Secrets in the APK | None. The release was searched for the real Gemini key, other keys and development addresses. The old release still had the address of the developer's computer in it |
 
-## 11. Tests and results
+## 11. Historical tests on 24 December only
 
 | Check | Result |
 | --- | --- |
@@ -179,7 +204,7 @@ Already fine, left as it was: lists load in pages of 200, controllers and timers
 
 **Only in automated tests:** Gemini timeout and quota, damaged PDFs, many requests at once.
 
-## 12. Build results
+## 12. Historical builds on 24 December only
 
 | Build | Result |
 | --- | --- |
@@ -192,7 +217,7 @@ The release was 77.5 MB before. It holds the code for three kinds of processors.
 
 - **The limits are counted in the memory of one server.** A restart resets them, and a second server counts for itself.
 - **The memory limit for PDFs works only on Linux** and could not be tried on this computer.
-- **The old Firebase web key** is in the history of the public repository (`6231808`, removed in `7ca172f`). It is not the Gemini key. If the old project still exists, delete the key or the project in Google Cloud.
+- **The old Firebase web key** is in the history of the public repository (`6231808`, removed in `7ca172f`). It is not the Gemini key. If the old project still exists, review API restrictions and usage before retiring any key. Keep the Google OAuth project intact.
 - **A student can change the app and write strange values into their own records.** They cannot reach those of others.
 - **No crash reports.** Problems on the phones of students will not be seen.
 - **Supabase's own email service** sends only a few emails an hour. Sign-up will fail for a whole class without another SMTP service.
@@ -226,7 +251,7 @@ App, as `--dart-define` when building:
 - [ ] Run `supabase/hardening.sql` in the Supabase SQL editor, after a backup
 - [ ] Set up an SMTP service in Supabase
 - [ ] Restrict the Gemini key to the Gemini API and set a budget
-- [ ] Delete the old Firebase key or project
+- [ ] Review restrictions on the legacy Firebase web key without disrupting OAuth
 - [ ] Choose a host with https and start the backend as described in `backend/README.md`
 - [ ] Limit requests per address and body size at the proxy
 - [ ] Create the upload key and `android/key.properties` as described in `README.md`, and keep a backup

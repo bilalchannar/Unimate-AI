@@ -27,7 +27,7 @@ Restart after edits with Ctrl+C and the same command. Leave this terminal runnin
 
 ## Supabase and Android
 
-Flutter sends its current Supabase access token. FastAPI checks the issuer, audience and expiry of the token, then has Supabase confirm the signature and that the student has not signed out. Only the user ID that comes out of this is used, never one from the request. SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY default to the development project. Keep them aligned with Flutter. The backend needs no service role key.
+Flutter sends its current Supabase access token. FastAPI checks the issuer, audience and expiry of the token, then has Supabase verify the access token and return its user. A previously issued token may remain valid until expiry after logout. Only the user ID that comes out of this is used, never one from the request. SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY default to the development project. Keep them aligned with Flutter. The backend needs no service role key.
 
 In a second PowerShell window start one Android emulator or attach a USB debugging phone and authorize the computer.
 
@@ -101,6 +101,8 @@ The limits are counted inside the process. A restart sets them to zero, and a se
 
 The log has one line of JSON for each request: time, path, status, duration and an ID that the answer also carries as X-Request-ID. It never has a token, a student's ID or anything a student wrote.
 
+Production rejects loopback origins and local Supabase endpoints. Use APP_ENV=production explicitly. Only development and production are recognized. Run one worker behind HTTPS with access logging disabled or redacted. Concurrent readiness probes share one account check per 15-second cache interval. Readiness does not exercise Gemini.
+
 ## Verify
 
 Install the test tools with .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt. Run .\.venv\Scripts\python.exe -m pytest -q from backend for offline tests. Live tests require a working key and Supabase session. Sign in, add a course and deadline, and use a small text PDF. All POSTs below use /api/v1/ai/ and Authorization Bearer with a Supabase access token. Send JSON for chat and study-plan. Use multipart for materials/process with courseId, courseName, resourceName, mode and file or topic.
@@ -113,4 +115,4 @@ Install the test tools with .\.venv\Scripts\python.exe -m pip install -r require
 | materials/process with notes | Try a PDF and a typed topic. Save notes and reopen them. |
 | materials/process with mcq | Choose count and difficulty. Check four choices, timer, submission, explanations and scores. |
 
-Use unlocked PDFs up to 10 MiB, 100 pages and 120,000 extracted characters. Run OCR externally for image scans. A 401 means sign in again, 408 that the whole request took too long, 413 that it was too large, 422 indicates invalid input, 429 means retry later, 502 indicates provider or output errors, 503 indicates a busy provider, missing configuration or verification service failure and 504 indicates a generation timeout.
+Use unlocked PDFs up to 10 MiB, 100 pages and 120,000 extracted characters. Run OCR externally for image scans. A 401 means sign in again, 408 that the whole request took too long, 413 that it was too large, 415 that the content type is unsupported, 422 indicates invalid input, 429 means retry later, 502 indicates provider or output errors, 503 indicates a busy provider, missing configuration or verification service failure and 504 indicates a generation timeout.

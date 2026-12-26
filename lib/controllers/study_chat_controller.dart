@@ -76,10 +76,11 @@ class StudyChatController extends ChangeNotifier {
         },
     ];
     _sending = true;
-    await _add(
-      ChatMessage(text: text, fromStudent: true, time: DateTime.now()),
-    );
     try {
+      await _add(
+        ChatMessage(text: text, fromStudent: true, time: DateTime.now()),
+      );
+      if (_owner != owner) return;
       final answer = await (_assistant ??= StudyAssistantController()).ask(
         message: text,
         language: language,
@@ -124,6 +125,7 @@ class StudyChatController extends ChangeNotifier {
     final owner = _owner;
     if (owner == null) return;
     final data = jsonEncode([for (final item in _messages) item.toMap()]);
-    await (await SharedPreferences.getInstance()).setString(_key(owner), data);
+    final prefs = await SharedPreferences.getInstance();
+    if (_owner == owner) await prefs.setString(_key(owner), data);
   }
 }

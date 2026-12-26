@@ -3,6 +3,7 @@ import asyncio
 import base64
 import json
 import logging
+import math
 import os
 import subprocess
 import sys
@@ -46,23 +47,33 @@ def read_origins(text, production):
     origins = [origin.strip().rstrip('/') for origin in text.split(',') if origin.strip()]
     for origin in origins:
         url = urlsplit(origin)
-        if '*' in origin or not url.hostname or url.path or url.query or url.scheme not in ('https', 'http'):
+        if url.username is not None or url.fragment or any(c.isspace() for c in origin) or '*' in origin or not url.hostname or url.path or url.query or url.scheme not in ('https', 'http'):
             raise RuntimeError('CORS_ORIGINS must list full origins such as https://app.example.com, without * or a path.')
-        if production and url.scheme != 'https':
+        if production and (url.scheme != 'https' or local_host(url.hostname)):
             raise RuntimeError('CORS_ORIGINS must use https when APP_ENV is production.')
     return origins
 
 
-def read_supabase_url(text):
+def local_host(host):
+    host = host.lower().rstrip('.')
+    return host in ('localhost', '::1', '10.0.2.2') or host.endswith('.localhost') or (host.startswith('127.') and host.replace('.', '').isdigit())
+
+
+def read_supabase_url(text, production=False):
     url = urlsplit(text.strip().rstrip('/'))
-    if url.scheme != 'https' and url.hostname not in ('localhost', '127.0.0.1'):
+    if (not url.hostname or url.username is not None or url.path or url.query or url.fragment
+            or any(c.isspace() for c in text.strip()) or (production and local_host(url.hostname))
+            or (url.scheme != 'https' and not (url.scheme == 'http' and url.hostname in ('127.0.0.1', 'localhost', '::1')))):
         raise RuntimeError('SUPABASE_URL must start with https://.')
     return url.geturl()
 
 
-PRODUCTION = os.getenv('APP_ENV', 'development').strip().lower() == 'production'
+ENVIRONMENT = os.getenv('APP_ENV', 'development').strip().lower()
+if ENVIRONMENT not in ('development', 'production'):
+    raise RuntimeError('APP_ENV must be development or production.')
+PRODUCTION = ENVIRONMENT == 'production'
 # The project address and the publishable key are public. The app holds them too.
-SUPABASE_URL = read_supabase_url(os.getenv('SUPABASE_URL') or 'https://sgclwxpjxkymsyxexqyu.supabase.co')
+SUPABASE_URL = read_supabase_url(os.getenv('SUPABASE_URL') or 'https://sgclwxpjxkymsyxexqyu.supabase.co', PRODUCTION)
 PUBLISHABLE_KEY = os.getenv('SUPABASE_PUBLISHABLE_KEY') or 'sb_publishable__xj_Nii9sm9DLW68a7RgCg_Adapa6Oi'
 MODEL = os.getenv('GEMINI_MODEL', '').strip()
 if not MODEL:
@@ -118,11 +129,19 @@ async def lifespan(app):
     async with httpx.AsyncClient(timeout=6) as http:
         shared.http = http
         note('started', production=PRODUCTION, model=MODEL, geminiConfigured=bool(key))
-        yield
-    if shared.gemini:
-        await shared.gemini.aio.aclose()
-        shared.gemini.close()
-    note('stopped')
+        shared.ready = (float('-inf'), False)
+        shared.ready_lock = asyncio.Lock()
+        try:
+            yield
+        finally:
+            if shared.gemini:
+                try:
+                    await shared.gemini.aio.aclose()
+                finally:
+                    shared.gemini.close()
+                    shared.gemini = None
+            note('stopped')
+
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -138,7 +157,7 @@ def read_claims(token):
         part = token.split('.')[1]
         claims = json.loads(base64.urlsafe_b64decode(part + '=' * (-len(part) % 4)))
         return claims if isinstance(claims, dict) else {}
-    except (IndexError, ValueError):
+    except (IndexError, ValueError, RecursionError):
         return {}
 
 
@@ -146,12 +165,12 @@ async def verify(token):
     """The ID of the signed-in student. Raises ValueError for a token that is not valid.
 
     Expired tokens and tokens of another project are refused here at once. Supabase
-    then checks the signature, and that the student has not signed out.
+    then verifies the token and returns its user. Access tokens can outlive logout.
     """
     claims = read_claims(token)
     expires = claims.get('exp')
     if (claims.get('iss') != SUPABASE_URL + '/auth/v1' or claims.get('aud') != 'authenticated'
-            or not isinstance(expires, (int, float)) or expires < time.time() - 30):
+            or type(expires) not in (int, float) or not 0 < expires < math.inf or expires <= time.time()):
         raise ValueError()
     response = await shared.http.get(SUPABASE_URL + '/auth/v1/user', headers={
         'apikey': PUBLISHABLE_KEY, 'Authorization': 'Bearer ' + token})
@@ -164,17 +183,23 @@ async def verify(token):
     return user['id']
 
 
+next_sweep = 0.0
+
+
 def over_limit(uid):
     """Counts this request, or says why the student has to wait."""
     now = time.monotonic()
-    for key in [key for key, times in hits.items() if times[-1] <= now - DAY]:
-        del hits[key]
+    global next_sweep
+    if now >= next_sweep:
+        for key in [key for key, times in hits.items() if not times or times[-1] <= now - DAY]:
+            del hits[key]
+        next_sweep = now + 60
     times = hits.get(uid, deque())
     while times and times[0] <= now - DAY:
         times.popleft()
     if running[uid] >= PER_STUDENT:
         return 'Wait for your other AI request to finish.'
-    if sum(moment > now - 60 for moment in times) >= RATE:
+    if len(times) >= RATE and times[-RATE] > now - 60:
         return 'Request limit reached. Retry in one minute.'
     if len(times) >= DAILY:
         return 'Daily AI limit reached. Try again tomorrow.'
@@ -190,12 +215,16 @@ async def protect(request: Request, call_next):
     auth = request.headers.get('authorization', '')
     if not auth.startswith('Bearer eyJ') or len(auth) > 8192:
         return fail(401, 'Sign in again.')
-    upload = (request.url.path == MATERIALS
-              and request.headers.get('content-type', '').startswith('multipart/form-data'))
+    media = request.headers.get('content-type', '').split(';', 1)[0].strip().lower()
+    upload = request.url.path == MATERIALS and media == 'multipart/form-data'
     length = request.headers.get('content-length', '')
     if (not length.isdigit() or len(length) > 9 or int(length) > (MAX_PDF + 65536 if upload else MAX_JSON)
             or 'transfer-encoding' in request.headers):
         return fail(413, 'Send a bounded request. PDF limit is 10 MB.')
+    if request.method == 'POST' and request.url.path in ROUTES:
+        allowed = ('multipart/form-data', 'application/x-www-form-urlencoded') if request.url.path == MATERIALS else ('application/json',)
+        if media not in allowed:
+            return fail(415, 'Unsupported content type.')
     if checks.locked():
         return fail(429, 'Server busy. Retry shortly.')
     async with checks:
@@ -270,15 +299,16 @@ async def health():
 @app.get('/ready')
 async def ready():
     """The server can answer students now. Asks Supabase at most every 15 seconds, and never Gemini."""
-    checked, accounts = shared.ready
-    if time.monotonic() - checked > 15:
-        try:
-            response = await shared.http.get(SUPABASE_URL + '/auth/v1/health',
-                                                headers={'apikey': PUBLISHABLE_KEY})
-            accounts = response.status_code == 200
-        except httpx.HTTPError:
-            accounts = False
-        shared.ready = (time.monotonic(), accounts)
+    async with shared.ready_lock:
+        checked, accounts = shared.ready
+        if time.monotonic() - checked > 15:
+            try:
+                response = await shared.http.get(SUPABASE_URL + '/auth/v1/health',
+                                                    headers={'apikey': PUBLISHABLE_KEY})
+                accounts = response.status_code == 200
+            except httpx.HTTPError:
+                accounts = False
+            shared.ready = (time.monotonic(), accounts)
     gemini = shared.gemini is not None
     return JSONResponse({'ready': accounts and gemini, 'geminiConfigured': gemini, 'accountService': accounts},
                         status_code=200 if accounts and gemini else 503)
@@ -372,6 +402,8 @@ TASKS = {
 @app.post(MATERIALS)
 async def materials(request: Request):
     async with request.form(max_files=1, max_fields=12, max_part_size=32768) as form:
+        if len(form.multi_items()) != len(form):
+            raise HTTPException(422, 'Duplicate form field.')
         fields = dict(form)
         file = fields.pop('file', None)
         try:

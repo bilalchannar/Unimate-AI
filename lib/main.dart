@@ -37,7 +37,11 @@ Future<void> main() async {
   }
   Supabase.instance.client.auth.onAuthStateChange.listen(
     (state) {
-      if (state.event == AuthChangeEvent.passwordRecovery) {
+      if (state.event == AuthChangeEvent.signedOut) {
+        AccountService.clearSessionState();
+        // Recheck protected routes even when another tab ended this session.
+        AppRoutes.router.refresh();
+      } else if (state.event == AuthChangeEvent.passwordRecovery) {
         AccountService.passwordRecovery = true;
         AppRoutes.router.go(AppRoutes.resetPassword);
       } else if (state.event == AuthChangeEvent.signedIn &&

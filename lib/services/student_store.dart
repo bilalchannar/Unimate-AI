@@ -55,27 +55,26 @@ class StudentCollection {
   final StudentStore store;
   final String kind;
   final String? field, value, sort;
-  final int? max;
-  StudentCollection(
-    this.store,
-    this.kind, {
-    this.field,
-    this.value,
-    this.sort,
-    this.max,
-  });
+
+  StudentCollection(this.store, this.kind, {this.field, this.value, this.sort});
   StudentCollection where(String key, {required String isEqualTo}) =>
       StudentCollection(store, kind, field: key, value: isEqualTo);
   StudentCollection orderBy(String key) =>
       StudentCollection(store, kind, sort: key);
-  StudentCollection limit(int n) => StudentCollection(
-    store,
-    kind,
-    field: field,
-    value: value,
-    sort: sort,
-    max: n,
-  );
+  Future<String?> firstId({Data matching = const {}}) async {
+    var q = store.client
+        .from('student_records')
+        .select('record_id')
+        .eq('owner_id', store.uid)
+        .eq('kind', kind);
+    if (field != null) q = q.eq('payload->>$field', value!);
+    for (final entry in matching.entries) {
+      q = q.eq('payload->>${entry.key}', entry.value.toString());
+    }
+    final row = await q.limit(1).maybeSingle();
+    return row?['record_id'] as String?;
+  }
+
   StudentDocument doc([String? id]) => StudentDocument(this, id ?? _newId());
   PostgrestFilterBuilder<List<Data>> get query => store.client
       .from('student_records')
@@ -84,7 +83,7 @@ class StudentCollection {
       .eq('kind', kind);
   Future<({List<StudentRow> docs})> get() async {
     final rows = <StudentRow>[];
-    final size = max ?? 200;
+    const size = 200;
     while (true) {
       var q = query;
       if (field != null) q = q.eq('payload->>$field', value!);
@@ -94,7 +93,7 @@ class StudentCollection {
       for (final r in page) {
         rows.add(StudentRow(r['record_id'], _convert(r['payload'], false)));
       }
-      if (page.length < size || max != null) break;
+      if (page.length < size) break;
     }
     if (sort != null) {
       rows.sort(

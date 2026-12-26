@@ -51,10 +51,14 @@ android {
 
     buildTypes {
         release {
-            // Without the upload key a release can still be tried on a phone. It is
-            // then signed with the debug key and must not be given to students.
-            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("upload")
         }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        check(keyFile.exists()) { "Release requires android/key.properties. See README.md." }
     }
 }
 

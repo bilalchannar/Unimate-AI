@@ -164,7 +164,7 @@ def test_signed_identity(accounts):
 
 
 @pytest.mark.parametrize('changes',[
-    dict(exp=time.time()-3600), dict(exp=None), dict(exp='soon'), dict(aud='anon'), dict(aud=None),
+    dict(exp=time.time()-3600), dict(exp=time.time()-1), dict(exp=float('nan')), dict(exp=float('inf')), dict(exp=None), dict(exp='soon'), dict(aud='anon'), dict(aud=None),
     dict(iss='https://other.supabase.co/auth/v1'), dict(iss=None)])
 def test_unusable_token(accounts, changes):
     with pytest.raises(ValueError):
@@ -305,8 +305,8 @@ def test_request_size_and_type(authorized):
     form = {**headers, 'Content-Type':'multipart/form-data; boundary=x'}
     assert client.post(base+'chat', headers=form, content=big).status_code == 413
     assert client.post(base+'chat', headers=headers, content=iter([b'{"message":"x"}'])).status_code == 413
-    assert client.post(base+'chat', headers={**headers,'Content-Type':'text/plain'}, content='{"message":"x"}').status_code == 422
-    assert client.post(base+'chat', headers=headers, content='{').status_code == 422
+    assert client.post(base+'chat', headers={**headers,'Content-Type':'text/plain'}, content='{"message":"x"}').status_code == 415
+    assert client.post(base+'chat', headers={**headers,'Content-Type':'application/json'}, content='{').status_code == 422
     assert client.get(base+'chat', headers={**headers,'Content-Length':'0'}).status_code == 405
     assert client.post('/api/v1/admin', headers=headers, json={}).status_code == 404
     for hidden in ['/docs', '/redoc', '/openapi.json']:
@@ -461,3 +461,32 @@ def test_bad_settings(monkeypatch):
     with pytest.raises(RuntimeError):
         main.read_supabase_url('http://project.supabase.co')
     assert main.read_supabase_url('http://127.0.0.1:54321/') == 'http://127.0.0.1:54321'
+
+
+@pytest.mark.parametrize('url', ['https://localhost', 'https://127.0.0.1', 'https://a@b.com', 'https://a.com#bad'])
+def test_production_origins(url):
+    with pytest.raises(RuntimeError):
+        main.read_supabase_url(url, True)
+    with pytest.raises(RuntimeError):
+        main.read_origins(url, True)
+
+
+def test_unsupported_media_and_duplicates(authorized):
+    assert client.post(base+'chat', headers=headers, content=b'{}').status_code == 415
+    assert client.post(path, headers=headers, json={}).status_code == 415
+    assert client.post(path, headers=headers, data=dict(**course,mode=['notes','mcq'],topic='ATP')).status_code == 422
+
+
+def test_parallel_readiness(monkeypatch):
+    calls = []
+    async def lookup(*args, **kwargs):
+        calls.append(1)
+        await asyncio.sleep(.02)
+        return main.httpx.Response(200)
+    monkeypatch.setattr(main.shared.http, 'get', lookup)
+    main.shared.ready = (float('-inf'), False)
+    async def probe():
+        results = await asyncio.gather(*(main.ready() for _ in range(12)))
+        assert all(r.status_code == 200 for r in results)
+    client.portal.call(probe)
+    assert len(calls) == 1

@@ -65,13 +65,12 @@ class ResourceService {
       throw StateError('The PDF changed. Select it again.');
     }
     final collection = _resources();
-    final matches = await collection
-        .where('courseId', isEqualTo: course.courseId)
-        .get();
-    if (matches.docs.any(
-      (d) =>
-          d.data()['fileName'] == fileName && d.data()['fileSize'] == fileSize,
-    )) {
+    final duplicate = await collection.firstId(matching: {
+      'courseId': course.courseId,
+      'fileName': fileName,
+      'fileSize': fileSize,
+    });
+    if (duplicate != null) {
       throw StateError(
         'A file with this name and size already exists in this course.',
       );

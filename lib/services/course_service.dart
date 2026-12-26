@@ -34,8 +34,8 @@ class CourseService {
     final collection = _coursesFor(_uid);
     final duplicate = await collection
         .where('courseCode', isEqualTo: course.courseCode.trim().toUpperCase())
-        .get();
-    if (duplicate.docs.any((doc) => doc.id != existingId)) {
+        .firstId();
+    if (duplicate != null && duplicate != existingId) {
       throw StateError('A course with this code already exists.');
     }
     final reference = existingId == null
@@ -50,13 +50,11 @@ class CourseService {
   Future<void> deleteCourse(String courseId) async {
     final root = _store.scope(_uid);
     for (final name in ['resources', 'planner_tasks']) {
-      if ((await root
+      if (await root
               .collection(name)
               .where('courseId', isEqualTo: courseId)
-              .limit(1)
-              .get())
-          .docs
-          .isNotEmpty) {
+              .firstId() !=
+          null) {
         throw StateError(
           'Remove linked files, tasks and scheduled classes first.',
         );

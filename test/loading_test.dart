@@ -95,6 +95,26 @@ void main() {
     return count;
   }
 
+  test('course checks only request one ID in the signed-in account', () async {
+    await server.signIn();
+    final courses = StudentStore.instance.collection('courses');
+    expect(await courses.where('courseCode', isEqualTo: 'CS0').firstId(), 'c0');
+    expect(server.lastQuery['select'], 'record_id');
+    expect(server.lastQuery['limit'], '1');
+    expect(server.lastQuery['payload->>courseCode'], 'eq.CS0');
+    expect(server.lastQuery['owner_id'], 'eq.${FakeSupabase.uid}');
+    await StudentStore.instance.collection('resources').firstId(matching: {
+      'courseId': 'c0',
+      'fileName': 'Week 1.pdf',
+      'fileSize': 200,
+    });
+    expect(server.lastQuery['payload->>fileName'], 'eq.Week 1.pdf');
+    expect(server.lastQuery['payload->>fileSize'], 'eq.200');
+    expect(server.lastQuery['payload->>courseId'], 'eq.c0');
+    server.records['courses']!.clear();
+    expect(await courses.firstId(), isNull);
+  });
+
   test('the dashboard asks for everything at once', () async {
     await server.signIn();
     server
@@ -172,7 +192,9 @@ void main() {
   test('signing out works without a connection', () async {
     await server.signIn();
     server.isOffline = true;
+    AccountService.passwordRecovery = true;
     await AccountService().signOut();
+    expect(AccountService.passwordRecovery, isFalse);
     expect(Supabase.instance.client.auth.currentUser, isNull);
   });
 

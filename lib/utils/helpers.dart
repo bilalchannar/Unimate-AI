@@ -19,7 +19,23 @@ String getApiBaseUrl() {
 /// itself is the one exception, while developing.
 bool isSafeApiUrl(String url, {required bool isProduction}) {
   final uri = Uri.tryParse(url);
-  if (uri == null || uri.host.isEmpty) return false;
+  if (uri == null ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasQuery ||
+      uri.hasFragment ||
+      url.contains(RegExp(r'\s'))) {
+    return false;
+  }
+  final host = uri.host.replaceFirst(RegExp(r'\.$'), '');
+  if (isProduction &&
+      (host == 'localhost' ||
+          host.endsWith('.localhost') ||
+          RegExp(r'^127(\.\d+){3}$').hasMatch(host) ||
+          host == '::1' ||
+          host == '10.0.2.2')) {
+    return false;
+  }
   if (uri.scheme == 'https') return true;
   return !isProduction &&
       uri.scheme == 'http' &&

@@ -30,7 +30,7 @@ flutter build apk --release --dart-define=PROD_API_BASE_URL=https://your-api-hos
 flutter build appbundle --release --dart-define=PROD_API_BASE_URL=https://your-api-host/api/v1 --dart-define=GOOGLE_SERVER_CLIENT_ID=your-web-client-id
 ```
 
-A release build is a production build, unless APP_ENV says otherwise. Without PROD_API_BASE_URL everything works except the AI features, which then say that they are not set up.
+Release builds always use production settings. For local development use flutter run in debug mode. Without PROD_API_BASE_URL everything works except the AI features, which then say that they are not set up.
 
 ### Sign the release
 
@@ -49,7 +49,7 @@ keyAlias=upload
 keyPassword=...
 ```
 
-Without this file a release is signed with the debug key. It can be tried on a phone, but must not be given to students. Google sign-in also needs the SHA-1 of the key that signs the app, from `cd android; .\gradlew signingReport`.
+Release packaging stops when this file is missing. Use a debug build for local testing. Google sign-in also needs the SHA-1 of the key that signs the app, from `cd android; .\gradlew signingReport`.
 
 ## MVC structure
 

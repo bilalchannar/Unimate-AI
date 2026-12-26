@@ -906,6 +906,8 @@ const urdu = <String, String>{
   'The request took too long. Try again.':
       'درخواست میں بہت زیادہ وقت لگا۔ دوبارہ کوشش کریں۔',
   'Could not process request.': 'درخواست مکمل نہیں ہو سکی۔',
+  'Unsupported content type.': 'مواد کی یہ قسم قابل قبول نہیں ہے۔',
+  'Duplicate form field.': 'فارم میں ایک ہی خانہ دو بار بھیجا گیا ہے۔',
   'Invalid or missing request fields.':
       'درخواست کی کچھ معلومات غلط ہیں یا موجود نہیں۔',
   'Gemini is not configured on the server.': 'سرور پر Gemini ابھی سیٹ نہیں ہے۔',
