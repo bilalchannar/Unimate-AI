@@ -71,11 +71,11 @@ lib/
 
 ## Dependencies
 
-GoRouter, Dio, SharedPreferences, Flutter SVG, Intl, Supabase Flutter, Google Sign-In, Flutter Local Notifications, Image Picker, File Picker, Flutter PDFView and Flutter Math Fork. Versions are resolved in `pubspec.lock` for the installed Flutter/Dart SDK.
+GoRouter, Dio, SharedPreferences, Flutter SVG, Intl, Supabase Flutter, Google Sign-In, Flutter Local Notifications, Image Picker, File Picker, Flutter PDFView, Flutter Math Fork, App Links and pdf. Versions are resolved in `pubspec.lock` for the installed Flutter/Dart SDK.
 
 ## Supabase setup
 
-The Android target is com.unimateai.app. The development project already has the schema. Apply supabase/records.sql once on a new project, then supabase/hardening.sql. The second file limits the size and type of saved files and records and takes away rights that the app never uses. It changes no saved data and can be run again safely. Flutter and FastAPI must use the same SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY. Only publishable keys belong in the client.
+The Android target is com.unimateai.app. The development project already has the schema. Apply supabase/records.sql once on a new project, then supabase/hardening.sql. The second file limits the size and type of saved files and records and takes away rights that the app never uses. It changes no saved data and can be run again safely. supabase/plans.sql comes last and adds the Free, Plus and Pro plans, see "Plans and test payments" in backend/README.md. Flutter and FastAPI must use the same SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY. Only publishable keys belong in the client.
 
 Keep email confirmation enabled. Allow com.unimateai.app://auth-callback in Auth URL Configuration. Open confirmation and password recovery emails on the Android device that requested them. Configure custom SMTP before distributing the app to external students. For native Google sign-in, enable Google in Supabase Auth and register the matching web and Android clients. Keep OAuth secrets in the provider dashboard.
 

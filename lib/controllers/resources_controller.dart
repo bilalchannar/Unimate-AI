@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 
 import '../models/course_model.dart';
 import '../models/resource_model.dart';
+import '../models/student_plan.dart';
 import '../services/resource_service.dart';
 
 class ResourcesController {
@@ -16,6 +17,9 @@ class ResourcesController {
   List<ResourceModel> resources = [];
   bool isLoading = true;
   String? errorMessage;
+
+  /// Set when an upload did not fit into the space of the plan.
+  PlanLimitError? limit;
 
   Future<void> load() async {
     isLoading = true;
@@ -37,10 +41,12 @@ class ResourcesController {
     required CourseModel course,
     required void Function(double progress) onProgress,
   }) async {
+    limit = null;
     try {
       await _service.upload(file: file, course: course, onProgress: onProgress);
       return null;
     } on StateError catch (error) {
+      if (error is PlanLimitError) limit = error;
       return error.message;
     } on StorageException catch (error) {
       return _storageMessage(error);

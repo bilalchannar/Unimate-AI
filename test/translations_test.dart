@@ -36,7 +36,8 @@ Map<String, String> _textsInCode() {
   final messages = [
     RegExp(
       '(?:StateError|FormatException|AuthException|_notice|_showMessage'
-      '|showNotice\\(\\s*context,)\\(?\\s*$_literal',
+      '|showNotice\\(\\s*context,|showProblem\\(\\s*context,\\s*\\w+,'
+      '|PlanLimitError)\\(?\\s*$_literal',
     ),
     RegExp(
       '(?:showNotice|_notice)\\([^;\']*\\?\\s*$_literal\\s*:\\s*$_literal',
@@ -46,7 +47,7 @@ Map<String, String> _textsInCode() {
   // The AI server answers in English, and the app shows it translated.
   final server = File('backend/main.py').readAsStringSync();
   final answers = RegExp(
-    "(?:fail\\(\\d+, |HTTPException\\(\\d+, |return )'([A-Z][^']* [^']*\\.)'",
+    "(?:fail\\(\\d+, |HTTPException\\(\\d+, |return |': )'([A-Z][^']* [^']*\\.)'",
   );
   for (final match in answers.allMatches(server)) {
     found[match[1]!] = 'backend/main.py';

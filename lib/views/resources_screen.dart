@@ -6,6 +6,7 @@ import '../services/resource_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../widgets/app_notice.dart';
+import '../widgets/plan_prompt.dart';
 import '../widgets/unimate_logo.dart';
 
 import 'package:file_picker/file_picker.dart';
@@ -131,7 +132,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
       );
       await _load();
     } else {
-      _notice(error);
+      await showProblem(context, _resources.limit ?? StateError(error), error);
     }
   }
 

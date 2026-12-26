@@ -1,6 +1,6 @@
 import '../l10n/tr.dart';
 import '../widgets/semester_label.dart';
-import '../widgets/app_notice.dart';
+import '../widgets/plan_prompt.dart';
 import '../widgets/unimate_logo.dart';
 
 import 'package:flutter/material.dart';
@@ -479,15 +479,15 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
       await _chat.send(text, language: _language);
     } catch (error) {
       if (mounted) {
-        final message = error is StateError
-            ? error.message
-            : error.toString().contains('401') ||
-                  error.toString().contains('403')
-            ? tr('Please sign in again to use the study tutor.')
-            : tr(
-                'The study tutor is unavailable. Check your connection and try again.',
-              );
-        _notice(message);
+        await showProblem(
+          context,
+          error,
+          error.toString().contains('401') || error.toString().contains('403')
+              ? tr('Please sign in again to use the study tutor.')
+              : tr(
+                  'The study tutor is unavailable. Check your connection and try again.',
+                ),
+        );
       }
     }
   }
@@ -504,8 +504,6 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
     });
   }
 
-  void _notice(String text, {bool success = false}) =>
-      showNotice(context, text, success: success);
   String _timeLabel(DateTime date) {
     final day = DateUtils.isSameDay(date, DateTime.now())
         ? tr('Today')

@@ -934,4 +934,109 @@ const urdu = <String, String>{
   'Select a PDF or enter a study topic.': 'PDF چنیں یا پڑھائی کا موضوع لکھیں۔',
   'Question count mismatch. Try fewer questions.':
       'سوالوں کی تعداد پوری نہیں ہوئی۔ کم سوال منتخب کریں۔',
+  'Plans': 'پلان',
+  'YOUR PLAN': 'آپ کا پلان',
+  'Your plan': 'آپ کا پلان',
+  'Popular': 'مقبول',
+  'See plans': 'پلان دیکھیں',
+  'Not now': 'ابھی نہیں',
+  'Get more from UniMate': 'UniMate سے مزید فائدہ اٹھائیں',
+  'Your courses, planner and reminders stay free.':
+      'آپ کے کورسز، پلانر اور یاد دہانیاں مفت رہیں گی۔',
+  'Your plan could not be loaded. Check your connection and try again.':
+      'آپ کا پلان لوڈ نہیں ہو سکا۔ کنکشن دیکھیں اور دوبارہ کوشش کریں۔',
+  'Plans are not available yet. Everything in UniMate is open to you.':
+      'پلان ابھی دستیاب نہیں۔ UniMate کی ہر چیز آپ کے لیے کھلی ہے۔',
+  'You pay once for the chosen time. Nothing renews by itself, and your files, notes and quizzes stay when a plan ends.': 'آپ چنی ہوئی مدت کے لیے ایک بار ادائیگی کرتے ہیں۔ کچھ خود بخود دوبارہ شروع نہیں ہوتا، اور پلان ختم ہونے پر آپ کی فائلیں، نوٹس اور کوئز محفوظ رہتے ہیں۔',
+  'Checking your payment…': 'آپ کی ادائیگی دیکھی جا رہی ہے…',
+  'Your payment has not arrived yet.': 'آپ کی ادائیگی ابھی نہیں پہنچی۔',
+  'Check again': 'دوبارہ دیکھیں',
+  'Test mode. Pay with a test card, no real money is taken.':
+      'ٹیسٹ موڈ۔ ٹیسٹ کارڈ سے ادائیگی کریں، اصل رقم نہیں کٹے گی۔',
+  'Plans cannot be bought here at the moment.':
+      'اس وقت یہاں پلان نہیں خریدے جا سکتے۔',
+  'You are on {plan}': 'آپ {plan} پر ہیں',
+  'Limits start again on {date}.': 'حدیں {date} کو دوبارہ شروع ہوں گی۔',
+  'Active until {date}. Limits start again on {next}.':
+      '{date} تک فعال۔ حدیں {next} کو دوبارہ شروع ہوں گی۔',
+  'AI Tutor questions': 'اے آئی ٹیوٹر کے سوالات',
+  'AI notes, summaries and quizzes': 'اے آئی نوٹس، خلاصے اور کوئز',
+  'AI study plans': 'اے آئی اسٹڈی پلان',
+  'Weekly reports': 'ہفتہ وار رپورٹس',
+  'File space': 'فائلوں کی جگہ',
+  '{used} of {limit}': '\u200e{limit}\u200e میں سے \u200e{used}\u200e',
+  'Monthly': 'ماہانہ',
+  'Semester, save {n}%': 'سمسٹر، {n}% بچت',
+  'Free for every student': 'ہر طالب علم کے لیے مفت',
+  'Rs {n}': '{n} روپے',
+  'for 5 months, Rs {n} a month': '5 مہینوں کے لیے، {n} روپے ماہانہ',
+  'for one month': 'ایک مہینے کے لیے',
+  'Extend {plan}': '{plan} کی مدت بڑھائیں',
+  'Choose {plan}': '{plan} چنیں',
+  'Courses, timetable, planner, attendance and GPA':
+      'کورسز، ٹائم ٹیبل، پلانر، حاضری اور GPA',
+  'What is left of {old} is not lost. It becomes extra days on {plan}, at the same value.': '{old} کے بچے ہوئے دن ضائع نہیں ہوں گے۔ وہ اتنی ہی قیمت کے {plan} کے اضافی دن بن جائیں گے۔',
+  'Everything in Free': 'Free کی ہر چیز',
+  '{n} AI Tutor questions a month': 'ماہانہ {n} اے آئی ٹیوٹر سوالات',
+  '{n} AI notes, summaries or quizzes a month':
+      'ماہانہ {n} اے آئی نوٹس، خلاصے یا کوئز',
+  '{n} AI study plans a month': 'ماہانہ {n} اے آئی اسٹڈی پلان',
+  'PDFs up to {pages} pages, quizzes up to {questions} questions':
+      '{pages} صفحات تک کی PDF\u200f، {questions} سوالات تک کے کوئز',
+  '{size} for your files': 'آپ کی فائلوں کے لیے \u200e{size}\u200e',
+  'Save notes and summaries as a PDF': 'نوٹس اور خلاصے PDF میں محفوظ کریں',
+  'Weekly AI progress report': 'ہفتہ وار اے آئی رپورٹ',
+  'Payment received. Your new plan is active.':
+      'ادائیگی مل گئی۔ آپ کا نیا پلان فعال ہے۔',
+  'The payment could not be checked. Try again shortly.':
+      'ادائیگی دیکھی نہیں جا سکی۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔',
+  'The payment page could not be opened. Try again shortly.':
+      'ادائیگی کا صفحہ نہیں کھل سکا۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔',
+  'Your plan allows {n} questions. See plans':
+      'آپ کے پلان میں {n} سوالات تک ہیں۔ پلان دیکھیں',
+  'Your file space is full. Delete files you no longer need or choose a bigger plan.': 'آپ کی فائلوں کی جگہ بھر گئی ہے۔ غیر ضروری فائلیں حذف کریں یا بڑا پلان چنیں۔',
+  'Save as PDF': 'PDF میں محفوظ کریں',
+  'PDF saved.': 'PDF محفوظ ہو گئی۔',
+  'Saving as a PDF is part of the Plus and Pro plans.':
+      'PDF میں محفوظ کرنا Plus اور Pro پلان کا حصہ ہے۔',
+  'Could not save the PDF. Please try again.':
+      'PDF محفوظ نہیں ہو سکی۔ دوبارہ کوشش کریں۔',
+  'Weekly report': 'ہفتہ وار رپورٹ',
+  'Your quizzes, deadlines and attendance, in plain words.':
+      'آپ کے کوئز، ڈیڈ لائنز اور حاضری، آسان الفاظ میں۔',
+  'Your weekly report is ready.': 'آپ کی ہفتہ وار رپورٹ تیار ہے۔',
+  'Your weekly report could not be made. Please try again.':
+      'آپ کی ہفتہ وار رپورٹ نہیں بن سکی۔ دوبارہ کوشش کریں۔',
+  'Your weekly reports could not be loaded. Check your connection and try again.': 'آپ کی ہفتہ وار رپورٹس لوڈ نہیں ہو سکیں۔ کنکشن دیکھیں اور دوبارہ کوشش کریں۔',
+  'Weekly reports are not available yet.': 'ہفتہ وار رپورٹس ابھی دستیاب نہیں۔',
+  'The weekly report is part of the Pro plan. It sums up your week and says what to do next.': 'ہفتہ وار رپورٹ Pro پلان کا حصہ ہے۔ یہ آپ کے ہفتے کا خلاصہ دیتی ہے اور بتاتی ہے کہ آگے کیا کرنا ہے۔',
+  'You can make the next report on Monday.':
+      'اگلی رپورٹ آپ پیر کو بنا سکتے ہیں۔',
+  'Make this week’s report': 'اس ہفتے کی رپورٹ بنائیں',
+  'What went well': 'کیا اچھا رہا',
+  'What needs attention': 'کس پر توجہ دینی ہے',
+  'Next steps': 'اگلے قدم',
+  'There is nothing to report yet. Take a quiz, add a task or record attendance first.': 'ابھی رپورٹ کے لیے کچھ نہیں ہے۔ پہلے کوئز دیں، کام شامل کریں یا حاضری درج کریں۔',
+  'You have used all AI Tutor questions of your plan for this month.':
+      'آپ اس مہینے اپنے پلان کے تمام اے آئی ٹیوٹر سوالات استعمال کر چکے ہیں۔',
+  'You have used all AI notes, summaries and quizzes of your plan for this month.': 'آپ اس مہینے اپنے پلان کے تمام اے آئی نوٹس، خلاصے اور کوئز استعمال کر چکے ہیں۔',
+  'You have used all AI study plans of your plan for this month.':
+      'آپ اس مہینے اپنے پلان کے تمام اے آئی اسٹڈی پلان استعمال کر چکے ہیں۔',
+  'You have used all weekly reports of your plan for this month.':
+      'آپ اس مہینے اپنے پلان کی تمام ہفتہ وار رپورٹس استعمال کر چکے ہیں۔',
+  'The weekly report is part of the Pro plan.':
+      'ہفتہ وار رپورٹ Pro پلان کا حصہ ہے۔',
+  'Your plan could not be checked. Try again shortly.':
+      'آپ کا پلان دیکھا نہیں جا سکا۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔',
+  'Payments are not set up on this server yet.':
+      'اس سرور پر ادائیگی ابھی سیٹ نہیں ہے۔',
+  'Plans are not set up on this server yet.':
+      'اس سرور پر پلان ابھی سیٹ نہیں ہیں۔',
+  'Your plan already includes more. You can choose a smaller one after it ends.': 'آپ کے پلان میں پہلے ہی اس سے زیادہ ہے۔ چھوٹا پلان آپ اس کے ختم ہونے کے بعد چن سکتے ہیں۔',
+  'Your earlier payment has arrived. Your plan is active now.':
+      'آپ کی پچھلی ادائیگی پہنچ گئی ہے۔ آپ کا پلان اب فعال ہے۔',
+  'This PDF has more pages than your plan allows.':
+      'اس PDF کے صفحات آپ کے پلان کی حد سے زیادہ ہیں۔',
+  'This quiz has more questions than your plan allows.':
+      'اس کوئز کے سوالات آپ کے پلان کی حد سے زیادہ ہیں۔',
 };

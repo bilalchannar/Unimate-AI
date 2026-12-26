@@ -10,6 +10,8 @@ import 'package:file_picker/file_picker.dart';
 
 import '../models/course_model.dart';
 import '../models/resource_model.dart';
+import '../models/student_plan.dart';
+import 'plan_service.dart';
 
 class ResourceService {
   ResourceService({
@@ -65,14 +67,27 @@ class ResourceService {
       throw StateError('The PDF changed. Select it again.');
     }
     final collection = _resources();
-    final duplicate = await collection.firstId(matching: {
-      'courseId': course.courseId,
-      'fileName': fileName,
-      'fileSize': fileSize,
-    });
+    final duplicate = await collection.firstId(
+      matching: {
+        'courseId': course.courseId,
+        'fileName': fileName,
+        'fileSize': fileSize,
+      },
+    );
     if (duplicate != null) {
       throw StateError(
         'A file with this name and size already exists in this course.',
+      );
+    }
+    StudentPlan? plan;
+    try {
+      plan = await const PlanService().load();
+    } catch (_) {
+      // The storage checks the space again, so the upload can go on.
+    }
+    if (plan != null && !plan.hasSpaceFor(bytes.length)) {
+      throw PlanLimitError(
+        'Your file space is full. Delete files you no longer need or choose a bigger plan.',
       );
     }
     final doc = collection.doc();

@@ -12,6 +12,9 @@ class FakeSupabase {
   /// The saved records: kind, then record ID, then payload.
   final records = <String, Map<String, Map<String, dynamic>>>{};
 
+  /// What my_plan() answers. Null while the database has no plans.
+  Map<String, dynamic>? plan;
+
   /// Every request so far, such as "GET courses" or "POST sign".
   final requests = <String>[];
   Map<String, String> lastQuery = {};
@@ -79,7 +82,12 @@ class FakeSupabase {
     await Future<void>.delayed(delay);
     _waiting--;
     final Object? result;
-    if (path.first == 'auth') {
+    if (path.last == 'my_plan') {
+      if (plan == null) request.response.statusCode = 404;
+      result =
+          plan ??
+          {'code': 'PGRST202', 'message': 'Could not find the function'};
+    } else if (path.first == 'auth') {
       result = path.last == 'token' ? _session() : {};
     } else if (path.first == 'storage') {
       result = {'signedURL': '/object/sign/photo?token=${requests.length}'};

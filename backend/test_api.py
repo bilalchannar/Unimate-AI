@@ -55,7 +55,12 @@ def server():
 
 
 @pytest.fixture(autouse=True)
-def fresh():
+def fresh(monkeypatch):
+    # A database without plans, and no payments, whatever backend/.env holds.
+    async def no_plans(token):
+        return None
+    monkeypatch.setattr(main,'read_plan',no_plans)
+    monkeypatch.setattr(main,'SAFEPAY',None)
     main.hits.clear()
     main.running.clear()
 
@@ -369,13 +374,15 @@ def test_pdf_process_gets_no_secrets(authorized, monkeypatch):
         seen.update(options['env'])
         return run(*args, **options)
     monkeypatch.setattr(main.subprocess, 'run', spy)
-    assert 'Cell respiration' in main.read_pdf(pdf())
-    assert seen and not [name for name in seen if 'KEY' in name or 'SUPABASE' in name or 'GEMINI' in name]
+    assert 'Cell respiration' in main.read_pdf(pdf(), 100)
+    assert seen and not [name for name in seen if any(word in name for word in ('KEY', 'SUPABASE', 'GEMINI', 'SAFEPAY'))]
 
 
 # --- Answers ----------------------------------------------------------------
 
 def test_errors_reveal_nothing(authorized, monkeypatch, capfd):
+    lines = []
+    monkeypatch.setattr(main.log, 'log', lambda level, line: lines.append(line))
     async def broken(*args, **kwargs):
         raise RuntimeError('internal-detail /srv/app')
     monkeypatch.setattr(main.genai.models.AsyncModels, 'generate_content', broken)
@@ -385,7 +392,8 @@ def test_errors_reveal_nothing(authorized, monkeypatch, capfd):
     crash = ask(message='private question')
     assert crash.status_code == 500 and crash.json() == {'detail':'Could not process request.'}
     client.get('/private-name', headers=headers)
-    written = ''.join(capfd.readouterr())
+    written = ''.join([*capfd.readouterr(), *lines])
+    assert 'gemini failure' in written and 'request failed' in written
     for text in [answer.text, crash.text, written]:
         assert 'internal-detail' not in text and 'private' not in text and 'eyJ' not in text and 'test-only' not in text
 

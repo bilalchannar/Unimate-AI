@@ -46,10 +46,14 @@ class _SplashScreenState extends State<SplashScreen> {
     ]);
     if (!mounted) return;
     if (signedIn) {
+      final payment = AppRoutes.paymentReturn;
+      AppRoutes.paymentReturn = null;
       context.go(
-        _authController.isProfileCompleted
-            ? AppRoutes.dashboard
-            : AppRoutes.profileSetup,
+        !_authController.isProfileCompleted
+            ? AppRoutes.profileSetup
+            : payment != null
+            ? '${AppRoutes.plans}?payment=$payment'
+            : AppRoutes.dashboard,
       );
     } else {
       context.go(AppRoutes.login);

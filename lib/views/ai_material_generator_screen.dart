@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:math' show min;
+
 import 'package:flutter/foundation.dart';
 
 import '../l10n/tr.dart';
 import '../widgets/app_notice.dart';
+import '../widgets/plan_prompt.dart';
 import '../widgets/unimate_logo.dart';
 
 import 'package:file_picker/file_picker.dart';
@@ -13,6 +17,7 @@ import '../controllers/courses_controller.dart';
 import '../models/ai_material_model.dart';
 import '../models/course_model.dart';
 import '../routes/app_routes.dart';
+import '../services/plan_service.dart';
 import '../services/resource_service.dart';
 import '../theme/app_palette.dart';
 import '../widgets/main_bottom_navigation.dart';
@@ -46,6 +51,9 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
   final _coursesController = CoursesController();
   final _materialController = AiMaterialController();
   final _count = ValueNotifier<double>(10);
+
+  /// The most questions the student's plan allows in one quiz.
+  int _maxQuestions = 20;
   List<CourseModel> _courses = [];
   CourseModel? _course;
   String? _filePath;
@@ -66,6 +74,18 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
   void initState() {
     super.initState();
     _load();
+    _loadPlan();
+  }
+
+  Future<void> _loadPlan() async {
+    try {
+      final plan = await const PlanService().load();
+      if (plan == null || !mounted) return;
+      setState(() => _maxQuestions = plan.offer.quizQuestions);
+      if (_count.value > _maxQuestions) _count.value = _maxQuestions.toDouble();
+    } catch (_) {
+      // The AI server checks the number of questions again.
+    }
   }
 
   @override
@@ -461,7 +481,8 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
             semanticFormatterCallback: (value) =>
                 tr('{n} questions', {'n': value.round()}),
             activeColor: _colors.primary,
-            onChanged: (value) => _count.value = value,
+            onChanged: (value) =>
+                _count.value = min(value, _maxQuestions.toDouble()),
           ),
         ),
         Row(
@@ -473,6 +494,19 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
             Text('20', style: _scaleText),
           ],
         ),
+        if (_maxQuestions < 20)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () => context.push(AppRoutes.plans),
+              child: Text(
+                tr('Your plan allows {n} questions. See plans', {
+                  'n': _maxQuestions,
+                }),
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          ),
       ],
     ),
   );
@@ -672,10 +706,12 @@ class _AiMaterialGeneratorScreenState extends State<AiMaterialGeneratorScreen> {
       }
     } catch (error) {
       if (mounted) {
-        _notice(
-          error is StateError
-              ? error.message
-              : 'Could not process your material. Check the file and retry.',
+        unawaited(
+          showProblem(
+            context,
+            error,
+            'Could not process your material. Check the file and retry.',
+          ),
         );
       }
     } finally {

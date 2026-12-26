@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import '../l10n/tr.dart';
 import '../widgets/semester_label.dart';
 import '../widgets/app_notice.dart';
+import '../widgets/plan_prompt.dart';
 import '../widgets/unimate_logo.dart';
 
 import 'package:flutter/material.dart';
@@ -478,13 +481,17 @@ class _AiStudyPlanScreenState extends State<AiStudyPlanScreen> {
     });
     final success = await _controller.generate(hours);
     if (!mounted) return;
-    showNotice(
-      context,
-      success
-          ? 'Study plan saved.'
-          : _controller.errorMessage ?? 'Could not create your study plan.',
-      success: success,
-    );
+    if (_controller.limit case final limit?) {
+      unawaited(showProblem(context, limit, limit.message));
+    } else {
+      showNotice(
+        context,
+        success
+            ? 'Study plan saved.'
+            : _controller.errorMessage ?? 'Could not create your study plan.',
+        success: success,
+      );
+    }
     setState(() {
       _loading = false;
       _plan = _controller.plan;

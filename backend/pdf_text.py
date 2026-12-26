@@ -14,12 +14,18 @@ def limit_memory():
             resource.setrlimit(resource.RLIMIT_AS, (1024 ** 3, 1024 ** 3))
 
 
-def extract(data):
+class TooManyPages(Exception):
+    """More than the student's plan allows, though the file itself is fine."""
+
+
+def extract(data, most=100):
     if not data.startswith(b'%PDF-') or b'%%EOF' not in data[-2048:]:
         raise ValueError()
     reader = PdfReader(io.BytesIO(data))
     if reader.is_encrypted or not 1 <= len(reader.pages) <= 100:
         raise ValueError()
+    if len(reader.pages) > most:
+        raise TooManyPages()
     pages = []
     size = 0
     for page in reader.pages:
@@ -39,8 +45,10 @@ if __name__ == '__main__':
     logging.disable(logging.CRITICAL)
     limit_memory()
     try:
-        sys.stdout.buffer.write(extract(sys.stdin.buffer.read()).encode())
+        sys.stdout.buffer.write(extract(sys.stdin.buffer.read(), int(sys.argv[1])).encode())
     except LookupError:
         sys.exit(2)
+    except TooManyPages:
+        sys.exit(3)
     except Exception:
         sys.exit(1)

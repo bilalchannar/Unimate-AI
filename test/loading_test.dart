@@ -103,11 +103,15 @@ void main() {
     expect(server.lastQuery['limit'], '1');
     expect(server.lastQuery['payload->>courseCode'], 'eq.CS0');
     expect(server.lastQuery['owner_id'], 'eq.${FakeSupabase.uid}');
-    await StudentStore.instance.collection('resources').firstId(matching: {
-      'courseId': 'c0',
-      'fileName': 'Week 1.pdf',
-      'fileSize': 200,
-    });
+    await StudentStore.instance
+        .collection('resources')
+        .firstId(
+          matching: {
+            'courseId': 'c0',
+            'fileName': 'Week 1.pdf',
+            'fileSize': 200,
+          },
+        );
     expect(server.lastQuery['payload->>fileName'], 'eq.Week 1.pdf');
     expect(server.lastQuery['payload->>fileSize'], 'eq.200');
     expect(server.lastQuery['payload->>courseId'], 'eq.c0');

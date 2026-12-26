@@ -120,6 +120,22 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             ),
                           ),
                         ),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton.icon(
+                            onPressed: () =>
+                                context.push(AppRoutes.weeklyReport),
+                            icon: const Icon(
+                              Icons.auto_graph_rounded,
+                              size: 17,
+                            ),
+                            label: Text(tr('Weekly report')),
+                            style: TextButton.styleFrom(
+                              foregroundColor: _colors.primary,
+                              padding: EdgeInsets.zero,
+                            ),
+                          ),
+                        ),
                         const SizedBox(height: 22),
                         TextField(
                           controller: _searchController,

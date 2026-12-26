@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_links/app_links.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -80,5 +81,28 @@ Future<void> main() async {
       );
     };
   unawaited(notifications.start());
-  if (!kIsWeb) unawaited(ResourceService.clearDownloads());
+  if (!kIsWeb) {
+    unawaited(ResourceService.clearDownloads());
+    unawaited(_openPaymentLinks());
+  }
+}
+
+/// Opens the plans when the student comes back from the payment page. In a
+/// browser the address does that by itself.
+Future<void> _openPaymentLinks() async {
+  String? payment(Uri? link) =>
+      link?.scheme == 'com.unimateai.app' && link?.host == 'payment'
+      ? link!.pathSegments.firstOrNull ?? 'done'
+      : null;
+  final links = AppLinks();
+  final first = await links.getInitialLink();
+  AppRoutes.paymentReturn = payment(first);
+  links.uriLinkStream.listen((link) {
+    final outcome = payment(link);
+    // The link that started the app waits until the start screen is done.
+    if (outcome == null || (link == first && AppRoutes.paymentReturn != null)) {
+      return;
+    }
+    AppRoutes.router.go('${AppRoutes.plans}?payment=$outcome');
+  });
 }

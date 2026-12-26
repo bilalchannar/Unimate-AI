@@ -27,7 +27,7 @@ Restart after edits with Ctrl+C and the same command. Leave this terminal runnin
 
 ## Supabase and Android
 
-Flutter sends its current Supabase access token. FastAPI checks the issuer, audience and expiry of the token, then has Supabase verify the access token and return its user. A previously issued token may remain valid until expiry after logout. Only the user ID that comes out of this is used, never one from the request. SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY default to the development project. Keep them aligned with Flutter. The backend needs no service role key.
+Flutter sends its current Supabase access token. FastAPI checks the issuer, audience and expiry of the token, then has Supabase verify the access token and return its user. A previously issued token may remain valid until expiry after logout. Only the user ID that comes out of this is used, never one from the request. SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY default to the development project. Keep them aligned with Flutter. The backend needs no service role key, except to take payments.
 
 In a second PowerShell window start one Android emulator or attach a USB debugging phone and authorize the computer.
 
@@ -69,7 +69,23 @@ Set-Location D:\Downloads\unimate_ai
 flutter run -d chrome --web-hostname localhost --web-port 7357
 ```
 
+For a demo, use `flutter run -d web-server --profile --web-hostname localhost --web-port 7357` and open http://localhost:7357 in Chrome once the window says that the app is being served. It is faster than a debug run. A `--release` run always uses the production settings, so its AI features need a server with https.
+
 Add http://localhost:7357 to the redirect URLs in Supabase Auth URL Configuration for Google sign-in and email links.
+
+## Plans and test payments
+
+UniMate has three plans: Free, Plus and Pro. Prices and limits are rows of `public.plans` in Supabase. The backend checks them before each AI answer and counts the answer afterwards. A failed answer is not counted. Until the SQL below has been run, nothing changes: every student may use everything, and the Plans screen says that plans are not available yet.
+
+1. Make a backup of the Supabase project. Then run `supabase/hardening.sql` and after it `supabase/plans.sql` in its SQL editor. Existing records stay as they are.
+2. Open an account at https://sandbox.api.getsafepay.com. It is free, separate from a live account and needs no business papers.
+3. In the sandbox open Developers > API. Put the public key into `SAFEPAY_API_KEY` and the secret key into `SAFEPAY_SECRET_KEY` in `backend/.env`.
+4. In Supabase open Project Settings > API Keys and put a secret key into `SUPABASE_SECRET_KEY` in `backend/.env`. It can change everything in the database. Never put it into the app, the chat or Git.
+5. Restart the backend, open Settings > Plans in the app and pay with card number 4456 5300 0000 1005, any later expiry date and any three digits. More cards: https://safepay-docs.netlify.app/developers/safepay/test-cards
+
+What happens: the backend opens a payment at Safepay and saves it as pending. The student pays on the page of Safepay and comes back to the app. The app then asks the backend, and the backend asks Safepay. Only when Safepay says that the full amount was paid does the plan start. A payment covers one month or a semester of five months. Nothing renews by itself, and refunds do not end a plan.
+
+An app on Google Play has to sell plans through Google Play Billing instead. The plans and limits stay the same, only the payment part changes. Payments that arrive while the student never opens the app again are found on the next visit to Plans, up to seven days later.
 
 ## Put it on a server
 
@@ -96,6 +112,9 @@ python -m uvicorn main:app --host 0.0.0.0 --port 8000 --no-access-log --no-serve
 | CORS_ORIGINS | for the web app | Full https addresses, separated by commas |
 | SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY | for another project | Must be the same as in the app |
 | REQUESTS_PER_MINUTE, REQUESTS_PER_DAY, GEMINI_TIMEOUT_SECONDS | no | Limits, see above |
+| SAFEPAY_API_KEY, SAFEPAY_SECRET_KEY, SUPABASE_SECRET_KEY | to sell plans | Secret. All three or none. See "Plans and test payments" |
+| SAFEPAY_ENVIRONMENT | to sell plans | sandbox or production. A production server refuses sandbox, or anyone could start a plan with a test card |
+| PUBLIC_URL | to sell plans | The https address of this server, for the way back from the payment page |
 
 The limits are counted inside the process. A restart sets them to zero, and a second worker or server counts for itself. Move them to a shared store such as Redis before using more than one.
 
@@ -115,4 +134,4 @@ Install the test tools with .\.venv\Scripts\python.exe -m pip install -r require
 | materials/process with notes | Try a PDF and a typed topic. Save notes and reopen them. |
 | materials/process with mcq | Choose count and difficulty. Check four choices, timer, submission, explanations and scores. |
 
-Use unlocked PDFs up to 10 MiB, 100 pages and 120,000 extracted characters. Run OCR externally for image scans. A 401 means sign in again, 408 that the whole request took too long, 413 that it was too large, 415 that the content type is unsupported, 422 indicates invalid input, 429 means retry later, 502 indicates provider or output errors, 503 indicates a busy provider, missing configuration or verification service failure and 504 indicates a generation timeout.
+Use unlocked PDFs up to 10 MiB, 100 pages and 120,000 extracted characters. Run OCR externally for image scans. A 401 means sign in again, 402 that the plan of the student does not allow more, 408 that the whole request took too long, 413 that it was too large, 415 that the content type is unsupported, 422 indicates invalid input, 429 means retry later, 502 indicates provider or output errors, 503 indicates a busy provider, missing configuration or verification service failure and 504 indicates a generation timeout.

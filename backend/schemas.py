@@ -128,3 +128,46 @@ class Quiz(Data):
         if len({q.questionText.casefold() for q in self.questions}) != len(self.questions):
             raise ValueError('Duplicate questions')
         return self
+
+
+class Purchase(Data):
+    plan: Literal['plus', 'pro']
+    months: Literal[1, 5]
+    target: Literal['web', 'app']
+
+
+class WeekQuiz(Data):
+    course: Label
+    title: Label
+    score: int = Field(ge=0, le=100)
+
+
+class WeekAttendance(Data):
+    course: Label
+    percent: int = Field(ge=0, le=100)
+    required: int = Field(ge=1, le=100)
+
+
+class WeekTask(Data):
+    title: Label
+    kind: Label
+    course: Label
+    due: datetime
+
+
+class Week(Data):
+    language: Language = 'English'
+    quizzes: list[WeekQuiz] = Field(max_length=50)
+    weakTopics: list[Label] = Field(max_length=30)
+    finished: list[WeekTask] = Field(max_length=50)
+    missed: list[WeekTask] = Field(max_length=50)
+    upcoming: list[WeekTask] = Field(max_length=50)
+    attendance: list[WeekAttendance] = Field(max_length=60)
+
+
+class Report(Data):
+    headline: Label
+    summary: Text
+    wentWell: list[Text] = Field(min_length=1, max_length=6)
+    needsWork: list[Text] = Field(min_length=1, max_length=6)
+    nextSteps: list[Text] = Field(min_length=1, max_length=6)

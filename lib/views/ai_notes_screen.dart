@@ -14,6 +14,7 @@ import '../widgets/main_bottom_navigation.dart';
 import '../widgets/rich_content.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/icon_badge.dart';
+import '../widgets/save_pdf_button.dart';
 
 class AiNotesScreen extends StatefulWidget {
   const AiNotesScreen({required this.session, super.key});
@@ -87,6 +88,12 @@ class _AiNotesScreenState extends State<AiNotesScreen> {
                         icon: const Icon(Icons.arrow_back),
                       ),
                       Expanded(child: Text(tr('AI NOTES'), style: _eyebrow)),
+                      SavePdfButton(
+                        result: result,
+                        type: _type,
+                        isSummary: false,
+                      ),
+                      const SizedBox(width: 6),
                       OutlinedButton.icon(
                         onPressed: _saving || _saved ? null : _save,
                         icon: Icon(

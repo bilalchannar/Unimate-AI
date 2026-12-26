@@ -932,4 +932,109 @@ const romanUrdu = <String, String>{
       'PDF chunein ya parhai ka mauzoo likhein.',
   'Question count mismatch. Try fewer questions.':
       'Sawalon ki tadaad poori nahi hui. Kam sawal muntakhib karein.',
+  'Plans': 'Plans',
+  'YOUR PLAN': 'AAP KA PLAN',
+  'Your plan': 'Aap ka plan',
+  'Popular': 'Maqbool',
+  'See plans': 'Plans dekhein',
+  'Not now': 'Abhi nahi',
+  'Get more from UniMate': 'UniMate se mazeed faida uthayein',
+  'Your courses, planner and reminders stay free.':
+      'Aap ke courses, planner aur reminders muft rahenge.',
+  'Your plan could not be loaded. Check your connection and try again.': 'Aap ka plan load nahi ho saka. Connection dekhein aur dobara koshish karein.',
+  'Plans are not available yet. Everything in UniMate is open to you.':
+      'Plans abhi dastyab nahi. UniMate ki har cheez aap ke liye khuli hai.',
+  'You pay once for the chosen time. Nothing renews by itself, and your files, notes and quizzes stay when a plan ends.': 'Aap chuni hui muddat ke liye ek dafa payment karte hain. Kuch khud ba khud renew nahi hota, aur plan khatam hone par aap ki files, notes aur quiz mehfooz rehte hain.',
+  'Checking your payment…': 'Aap ki payment check ho rahi hai…',
+  'Your payment has not arrived yet.': 'Aap ki payment abhi nahi pohanchi.',
+  'Check again': 'Dobara check karein',
+  'Test mode. Pay with a test card, no real money is taken.':
+      'Test mode. Test card se payment karein, asli paisa nahi katega.',
+  'Plans cannot be bought here at the moment.':
+      'Is waqt yahan plans nahi kharide ja sakte.',
+  'You are on {plan}': 'Aap {plan} par hain',
+  'Limits start again on {date}.': 'Limits {date} ko dobara shuru hongi.',
+  'Active until {date}. Limits start again on {next}.':
+      '{date} tak active. Limits {next} ko dobara shuru hongi.',
+  'AI Tutor questions': 'AI Tutor ke sawal',
+  'AI notes, summaries and quizzes': 'AI notes, summary aur quiz',
+  'AI study plans': 'AI study plans',
+  'Weekly reports': 'Haftawar reports',
+  'File space': 'Files ki jagah',
+  '{used} of {limit}': '{limit} mein se {used}',
+  'Monthly': 'Mahana',
+  'Semester, save {n}%': 'Semester, {n}% bachat',
+  'Free for every student': 'Har student ke liye muft',
+  'Rs {n}': 'Rs {n}',
+  'for 5 months, Rs {n} a month': '5 mahine ke liye, Rs {n} mahana',
+  'for one month': 'ek mahine ke liye',
+  'Extend {plan}': '{plan} ki muddat barhayein',
+  'Choose {plan}': '{plan} chunein',
+  'Courses, timetable, planner, attendance and GPA':
+      'Courses, timetable, planner, attendance aur GPA',
+  'What is left of {old} is not lost. It becomes extra days on {plan}, at the same value.': '{old} ke bache hue din zaya nahi honge. Woh utni hi qeemat ke {plan} ke extra din ban jayenge.',
+  'Everything in Free': 'Free ki har cheez',
+  '{n} AI Tutor questions a month': 'Mahana {n} AI Tutor sawal',
+  '{n} AI notes, summaries or quizzes a month':
+      'Mahana {n} AI notes, summary ya quiz',
+  '{n} AI study plans a month': 'Mahana {n} AI study plans',
+  'PDFs up to {pages} pages, quizzes up to {questions} questions':
+      '{pages} pages tak ki PDF, {questions} sawal tak ke quiz',
+  '{size} for your files': 'Aap ki files ke liye {size}',
+  'Save notes and summaries as a PDF': 'Notes aur summary PDF mein save karein',
+  'Weekly AI progress report': 'Haftawar AI progress report',
+  'Payment received. Your new plan is active.':
+      'Payment mil gayi. Aap ka naya plan active hai.',
+  'The payment could not be checked. Try again shortly.':
+      'Payment check nahi ho saki. Thori der baad dobara koshish karein.',
+  'The payment page could not be opened. Try again shortly.':
+      'Payment ka page nahi khul saka. Thori der baad dobara koshish karein.',
+  'Your plan allows {n} questions. See plans':
+      'Aap ke plan mein {n} sawal tak hain. Plans dekhein',
+  'Your file space is full. Delete files you no longer need or choose a bigger plan.': 'Aap ki files ki jagah bhar gayi hai. Ghair zaroori files delete karein ya bara plan chunein.',
+  'Save as PDF': 'PDF mein save karein',
+  'PDF saved.': 'PDF save ho gayi.',
+  'Saving as a PDF is part of the Plus and Pro plans.':
+      'PDF mein save karna Plus aur Pro plan ka hissa hai.',
+  'Could not save the PDF. Please try again.':
+      'PDF save nahi ho saki. Dobara koshish karein.',
+  'Weekly report': 'Haftawar report',
+  'Your quizzes, deadlines and attendance, in plain words.':
+      'Aap ke quiz, deadlines aur attendance, aasan alfaz mein.',
+  'Your weekly report is ready.': 'Aap ki haftawar report tayyar hai.',
+  'Your weekly report could not be made. Please try again.':
+      'Aap ki haftawar report nahi ban saki. Dobara koshish karein.',
+  'Your weekly reports could not be loaded. Check your connection and try again.': 'Aap ki haftawar reports load nahi ho sakin. Connection dekhein aur dobara koshish karein.',
+  'Weekly reports are not available yet.':
+      'Haftawar reports abhi dastyab nahi.',
+  'The weekly report is part of the Pro plan. It sums up your week and says what to do next.': 'Haftawar report Pro plan ka hissa hai. Yeh aap ke hafte ka khulasa deti hai aur batati hai ke aage kya karna hai.',
+  'You can make the next report on Monday.':
+      'Agli report aap Monday ko bana sakte hain.',
+  'Make this week’s report': 'Is hafte ki report banayein',
+  'What went well': 'Kya acha raha',
+  'What needs attention': 'Kis par tawajjo deni hai',
+  'Next steps': 'Agle qadam',
+  'There is nothing to report yet. Take a quiz, add a task or record attendance first.': 'Abhi report ke liye kuch nahi hai. Pehle quiz dein, task add karein ya attendance darj karein.',
+  'You have used all AI Tutor questions of your plan for this month.':
+      'Aap is mahine apne plan ke sab AI Tutor sawal istemal kar chuke hain.',
+  'You have used all AI notes, summaries and quizzes of your plan for this month.': 'Aap is mahine apne plan ke sab AI notes, summary aur quiz istemal kar chuke hain.',
+  'You have used all AI study plans of your plan for this month.':
+      'Aap is mahine apne plan ke sab AI study plans istemal kar chuke hain.',
+  'You have used all weekly reports of your plan for this month.':
+      'Aap is mahine apne plan ki sab haftawar reports istemal kar chuke hain.',
+  'The weekly report is part of the Pro plan.':
+      'Haftawar report Pro plan ka hissa hai.',
+  'Your plan could not be checked. Try again shortly.':
+      'Aap ka plan check nahi ho saka. Thori der baad dobara koshish karein.',
+  'Payments are not set up on this server yet.':
+      'Is server par payment abhi set nahi hai.',
+  'Plans are not set up on this server yet.':
+      'Is server par plans abhi set nahi hain.',
+  'Your plan already includes more. You can choose a smaller one after it ends.': 'Aap ke plan mein pehle hi is se zyada hai. Chota plan aap is ke khatam hone ke baad chun sakte hain.',
+  'Your earlier payment has arrived. Your plan is active now.':
+      'Aap ki pichli payment pohanch gayi hai. Aap ka plan ab active hai.',
+  'This PDF has more pages than your plan allows.':
+      'Is PDF ke pages aap ke plan ki limit se zyada hain.',
+  'This quiz has more questions than your plan allows.':
+      'Is quiz ke sawal aap ke plan ki limit se zyada hain.',
 };

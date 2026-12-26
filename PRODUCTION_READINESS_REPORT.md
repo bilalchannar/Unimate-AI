@@ -41,6 +41,15 @@ All paths below are relative to the project root.
 
 No end-to-end device or browser walkthrough was performed in this run. Do not infer live success from the older walkthrough. Retest session expiry across tabs and release links on Android. Profile startup, frame times, memory, PDF limits on Linux and sustained traffic on target hardware remain unmeasured. A previously issued token can remain usable until expiry. Configure short appropriate session lifetimes. In-process rate limits require one worker plus external proxy limits. Use sections 13 through 16 below for deployment settings and the remaining checklist. Review stored chat, privacy, export, deletion and file cleanup before public use.
 
+### Plans and payments, 26 December 2026
+
+Added in the working tree: the Free, Plus and Pro plans, monthly AI limits, test payments with Safepay, notes and summaries as a PDF, and a weekly AI report.
+
+- **Who decides:** `supabase/plans.sql` holds plans, use, payments and subscriptions. Students can read their own plan and count their own use, nothing else. Only the backend, with the Supabase secret key, records a payment, and only Safepay's own answer for the full amount starts a plan.
+- **Tested locally:** 21 database checks and 86 backend tests, and the way from Free to Plus in Chrome with the real SQL, a stand-in for Safepay and prepared AI answers.
+- **Not tested:** the real Safepay sandbox, because it needs an account and keys. The way back from the payment page on a real phone. `plans.sql` has not been run on the live project.
+- **Before selling plans:** Google Play requires Google Play Billing for this app. A sale outside Google Play needs a live Safepay account, a webhook as a second way to notice a payment, and a rule for refunds. A refund does not end a plan by itself.
+
 ## Earlier audit notes from 24 December 2026
 
 ## 2. Original issues

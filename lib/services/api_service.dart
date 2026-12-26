@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import '../models/student_plan.dart';
 import '../utils/app_constants.dart';
 import '../utils/helpers.dart';
 
@@ -112,6 +113,7 @@ class ApiService {
     return postAi('/ai/materials/process', data: data);
   }
 
+  /// Sends [data] to the AI server, which also takes the payments.
   Future<Map<String, dynamic>> postAi(
     String path, {
     required Object data,
@@ -137,7 +139,10 @@ class ApiService {
     } on DioException catch (e) {
       final body = e.response?.data;
       if (body is Map && body['detail'] is String) {
-        throw StateError(body['detail'] as String);
+        final message = body['detail'] as String;
+        throw e.response?.statusCode == 402
+            ? PlanLimitError(message)
+            : StateError(message);
       }
       throw StateError(
         e.type == DioExceptionType.receiveTimeout

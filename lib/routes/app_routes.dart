@@ -31,6 +31,8 @@ import '../views/login_screen.dart';
 import '../views/profile_setup_screen.dart';
 import '../views/profile_screen.dart';
 import '../views/settings_screen.dart';
+import '../views/plans_screen.dart';
+import '../views/weekly_report_screen.dart';
 import '../views/gpa_calculator_screen.dart';
 import '../views/signup_screen.dart';
 import '../views/splash_screen.dart';
@@ -44,6 +46,7 @@ class AppRoutes {
   static const profileSetup = '/profile-setup';
   static const profile = '/profile';
   static const settings = '/settings';
+  static const plans = '/plans';
   static const gpaCalculator = '/gpa-calculator';
   static const courses = '/courses';
   static const addCourse = '/courses/add';
@@ -56,6 +59,7 @@ class AppRoutes {
   static const quizResults = '/quiz/results';
   static const weakTopics = '/learning/weak-topics';
   static const examReport = '/learning/exam-report';
+  static const weeklyReport = '/learning/weekly-report';
   static const aiTutor = '/ai-tutor';
   static const aiStudyPlan = '/study-plan';
   static const aiMaterialGenerator = '/ai/materials/generate';
@@ -64,6 +68,9 @@ class AppRoutes {
   static const savedMaterials = '/ai/materials/saved';
 
   static bool authReturn = false;
+
+  /// Set when the app was started by coming back from the payment page.
+  static String? paymentReturn;
   static const authLanding = '/auth-landing';
   static final GoRouter router = GoRouter(
     initialLocation: '/',
@@ -130,6 +137,17 @@ class AppRoutes {
         path: settings,
         name: 'settings',
         builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: plans,
+        name: 'plans',
+        builder: (context, state) =>
+            PlansScreen(payment: state.uri.queryParameters['payment']),
+      ),
+      GoRoute(
+        path: weeklyReport,
+        name: 'weeklyReport',
+        builder: (context, state) => const WeeklyReportScreen(),
       ),
       GoRoute(
         path: gpaCalculator,

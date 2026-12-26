@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import '../l10n/tr.dart';
 import '../widgets/app_notice.dart';
+import '../widgets/plan_prompt.dart';
 import '../widgets/unimate_logo.dart';
 
 import 'package:flutter/material.dart';
@@ -15,6 +18,7 @@ import '../widgets/app_sheet.dart';
 import '../widgets/app_tile.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/icon_badge.dart';
+import '../widgets/save_pdf_button.dart';
 
 class AiSummaryScreen extends StatefulWidget {
   const AiSummaryScreen({required this.session, super.key});
@@ -87,6 +91,11 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
                         icon: const Icon(Icons.arrow_back),
                       ),
                       Expanded(child: Text(tr('AI SUMMARY'), style: _eyebrow)),
+                      SavePdfButton(
+                        result: result,
+                        type: _type,
+                        isSummary: true,
+                      ),
                       if (!_reopened)
                         IconButton(
                           tooltip: tr('Summary options'),
@@ -362,10 +371,12 @@ class _AiSummaryScreenState extends State<AiSummaryScreen> {
       );
     } catch (error) {
       if (mounted) {
-        _notice(
-          error is StateError
-              ? error.message
-              : 'Could not generate notes. Please try again.',
+        unawaited(
+          showProblem(
+            context,
+            error,
+            'Could not generate notes. Please try again.',
+          ),
         );
       }
     } finally {

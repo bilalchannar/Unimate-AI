@@ -173,6 +173,12 @@ class _SettingsScreenState extends State<SettingsScreen>
                     tr('Change password'),
                     onTap: () => context.push(AppRoutes.resetPassword),
                   ),
+                  SizedBox(height: 9),
+                  _row(
+                    Icons.workspace_premium_outlined,
+                    tr('Plans'),
+                    onTap: () => context.push(AppRoutes.plans),
+                  ),
                   SizedBox(height: 18),
                   Text(tr('Appearance'), style: _section),
                   SizedBox(height: 8),
